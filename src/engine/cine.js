@@ -1,54 +1,68 @@
 import * as THREE from 'three';
-import { createHumanoid, animateHumanoid } from './humanoid.js';
+import { animateHumanoid } from './humanoid.js';
+import { createPerson } from './cast.js';
+import { CAST, NARRATOR_NAMES } from '../core/story.js';
 
-// 컷신 연출: 아레나 위에 주인공(나인)과 상대를 세우고, 샷 이름에 따라 카메라를 움직인다.
-// 모든 맵에서 중앙 엄폐물을 피해 시야가 트이는 x=18 라인에 무대를 세운다.
-const X = 18;
-const H = new THREE.Vector3(X, 0, 6), R = new THREE.Vector3(X, 0, -6);
+// 컷신 연출: 아레나 위에 등장인물을 세우고, 대사마다 카메라(클로즈업·미디엄·전경)를 움직인다. 무대는 x=18 라인.
+const X = 18, V3 = THREE.Vector3;
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = t => t * t * (3 - 2 * t);
-const face = (o, from, to) => { o.rotation.y = Math.atan2(to.x - from.x, to.z - from.z); };
+const facing = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
 
-// 샷: (s = 0~1 진행도, rz = 상대 z) → 카메라 위치·시선·FOV
-const SHOTS = {
-	establish: s => ({ p: [X - lerp(26, 13, s), lerp(10, 5, s), lerp(22, 14, s)], l: [X, 2, -2], fov: 55 }),
-	crane: s => { const a = lerp(2.3, 3.4, s); return { p: [X + Math.cos(a) * 11, lerp(4, 10, s), Math.sin(a) * 11], l: [X, 2, 0], fov: 50 }; },
-	wide: s => ({ p: [X - lerp(10, 7.5, s), 2.2, 0], l: [X, 1.5, 0], fov: 50 }),
-	hero: s => ({ p: [H.x + 0.9, 1.5, H.z - lerp(2.6, 2.0, s)], l: [H.x, 1.55, H.z], fov: 38 }),
-	heroSide: s => ({ p: [H.x - 3.2, 1.3, H.z - lerp(0.6, 1.2, s)], l: [H.x, 1.5, H.z - 0.3], fov: 40 }),
-	rival: s => ({ p: [H.x + 0.55, 1.75, H.z + lerp(1.3, 0.8, s)], l: [R.x, 1.6, R.z], fov: 34 }),
-	rivalLow: s => ({ p: [R.x - 1.0, 0.7, R.z + lerp(2.6, 2.0, s)], l: [R.x, 1.55, R.z], fov: 40 }),
-	duel: (s, rz) => ({ p: [X - 6, 1.6, rz + 3], l: [X, 1.4, rz], fov: 48 }),
+// 분위기: 키 라이트(그림자 O)·림 라이트·카메라 따라다니는 얼굴 보조광 색
+const MOODS = {
+	dawn: { key: 0xffd9b0, rim: 0x8ab8ff, fill: 0x3a4a66, cam: 0xfff0e0, ki: 90, cl: 3.2 },
+	day: { key: 0xfff4e0, rim: 0xb0d0ff, fill: 0x506080, cam: 0xffffff, ki: 80, cl: 2.4 },
+	dusk: { key: 0xff9a5a, rim: 0x6a7aff, fill: 0x403050, cam: 0xffd0a0, ki: 85, cl: 3.5 },
+	night: { key: 0x9ab8ff, rim: 0x5a6aff, fill: 0x202a44, cam: 0xcfe0ff, ki: 70, cl: 4.5 },
 };
 
-export function createCineScene(scene, color, withRival) {
-	const hero = createHumanoid(0x2a6f8f, 0x7ad8ff); hero.position.copy(H); face(hero, H, R); scene.add(hero);
-	let rival = null;
-	if (withRival) { rival = createHumanoid(color, color); rival.position.copy(R); face(rival, R, H); scene.add(rival); }
-	// 어두운 맵에서도 얼굴이 보이도록 키 라이트
-	const key = new THREE.PointLight(0xbfd8ff, 40, 16, 1.6); key.position.set(X - 2, 3.2, 3); scene.add(key);
-	const rim = new THREE.PointLight(withRival ? color : 0x7ad8ff, 40, 16, 1.6); rim.position.set(X + 2, 3, -3); scene.add(rim);
-	let shot = 'establish', t = 0, walking = false;
+export function createStoryCine(scene, spec = {}) {
+	const names = ['나', ...(spec.cast ?? []).filter(n => n !== '나')];
+	const M = MOODS[spec.mood] ?? MOODS.dawn, root = new THREE.Group(); scene.add(root);
+	const chars = {};
+	names.forEach(n => { const c = CAST[n]; if (!c) return; const m = createPerson(c.id, { hold: spec.hold?.[n] }); root.add(m); chars[n] = { m, pos: new V3(), dead: false }; });
+	// 배치: 나는 앞쪽, 다른 사람들은 마주 보고 선다 (사람이 1명이면 가운데에서 마주 봄)
+	const others = names.slice(1).filter(n => chars[n]);
+	chars['나'].pos.set(X, 0, 4.2);
+	others.forEach((n, i) => chars[n].pos.set(X + (i - (others.length - 1) / 2) * 1.8, 0, 1.4));
+	const target = others.length ? chars[others[0]].pos : new V3(X, 0, -3);
+	for (const [n, c] of Object.entries(chars)) { c.m.position.copy(c.pos); c.m.rotation.y = n === '나' ? facing(c.pos, target) : facing(c.pos, chars['나'].pos); }
+	// 조명: 그림자를 만드는 키 스포트 + 림 + 하늘빛 필 + 카메라 보조광
+	root.add(new THREE.HemisphereLight(M.fill, 0x151515, 0.9));
+	const key = new THREE.SpotLight(M.key, M.ki, 30, 0.7, 0.6, 1.2); key.position.set(X - 4, 5.5, 8.5); key.target.position.set(X, 1.3, 2.8); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0004; key.shadow.radius = 4;
+	root.add(key, key.target);
+	const rim = new THREE.PointLight(M.rim, 38, 16, 1.6); rim.position.set(X + 3.4, 3.4, -1.5); root.add(rim);
+	const camL = new THREE.PointLight(M.cam, M.cl, 6, 1.7); root.add(camL);
+	let shot = { kind: 'establish' }, t = 0, T = 0;
+	const headOf = n => { const c = chars[n]; return c ? new V3(c.pos.x, 1.62, c.pos.z) : new V3(X, 1.6, 2); };
+	const camFor = (kind, who, s) => {
+		if ((kind === 'cu' || kind === 'med') && chars[who]) {
+			const P = headOf(who), A = who === '나' ? target : chars['나'].pos;
+			const dir = new V3(A.x - P.x, 0, A.z - P.z).normalize(), side = new V3(-dir.z, 0, dir.x);
+			const D = kind === 'cu' ? lerp(1.9, 1.5, s) : lerp(3.2, 2.7, s);
+			const cp = P.clone().addScaledVector(dir, D).addScaledVector(side, kind === 'cu' ? 0.42 : 0.7); cp.y = P.y + (kind === 'cu' ? -0.03 : 0.04);
+			const look = P.clone(); look.y -= kind === 'cu' ? 0.03 : 0.16;
+			return { p: cp.toArray(), l: look.toArray(), fov: kind === 'cu' ? 30 : 38 };
+		}
+		if (kind === 'establish') return { p: [X - lerp(18, 8, s), lerp(7, 3.2, s), lerp(14, 9, s)], l: [X, 1.6, 2.5], fov: 52 };
+		if (kind === 'crane') { const a = lerp(2.4, 3.4, s); return { p: [X + Math.cos(a) * 8, lerp(3, 6, s), 2.5 + Math.sin(a) * 8], l: [X, 1.8, 2.5], fov: 48 }; }
+		if (kind === 'low') return { p: [X - 3, 0.5, lerp(8, 7, s)], l: [X, 1.7, 2.6], fov: 50 };
+		return { p: [X - lerp(8, 6.5, s), 1.9, 3], l: [X, 1.5, 2.6], fov: 48 };
+	};
 	return {
-		shot(id) { shot = SHOTS[id] ? id : 'wide'; t = 0; },
+		has: n => !!chars[n],
+		shot(id) { shot = typeof id === 'string' ? { id } : id; t = 0; },
+		act(a) { if (!a) return; const [n, what] = a.split(':'); if (chars[n] && what === 'fall') chars[n].dead = true; },
 		update(dt, camera) {
-			t += dt;
-			const dur = shot === 'duel' ? 5 : 7;
-			const s = ease(Math.min(1, t / dur));
-			let rz = R.z; walking = false;
-			if (rival) {
-				if (shot === 'duel') { const w = Math.min(1, t / 5); rz = lerp(-24, R.z, w); walking = w < 1; }
-				rival.position.z = rz;
-			}
-			animateHumanoid(hero, dt, 0, false);
-			if (rival) animateHumanoid(rival, dt, walking ? 4 : 0, false);
-			const c = SHOTS[shot](s, rz);
-			// 숨쉬는 듯한 미세한 핸드헬드 흔들림
-			const k = performance.now() / 1000;
-			camera.position.set(c.p[0] + Math.sin(k * 0.9) * 0.015, c.p[1] + Math.cos(k * 1.3) * 0.012, c.p[2]);
-			camera.lookAt(c.l[0], c.l[1], c.l[2]);
+			t += dt; T += dt;
+			const s = ease(Math.min(1, t / 7));
+			for (const [n, c] of Object.entries(chars)) { animateHumanoid(c.m, dt, 0, c.dead); c.m.userData.head.rotation.x = Math.sin(T * 0.7 + n.length) * 0.02; c.m.userData.torso.scale.y = 1 + Math.sin(T * 1.4) * 0.006; } // 숨쉬기
+			const [kind, who] = (shot.id ?? 'wide').split(':'), c = camFor(kind, who, s), k = performance.now() / 1000;
+			camera.position.set(c.p[0] + Math.sin(k * 0.9) * 0.01, c.p[1] + Math.cos(k * 1.3) * 0.008, c.p[2]);
+			camera.lookAt(c.l[0], c.l[1], c.l[2]); camL.position.copy(camera.position);
 			if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
 		},
-		dispose() { scene.remove(hero, key, rim); if (rival) scene.remove(rival); },
+		dispose() { scene.remove(root); },
 	};
 }

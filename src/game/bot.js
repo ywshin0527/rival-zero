@@ -4,7 +4,7 @@ import { WEAPONS, botWeaponIds } from '../core/weapons.js';
 import { anglesToDir } from './player.js';
 import { jitter } from './shoot.js';
 
-const PREF_DIST = { pistol: 12, rifle: 14, shotgun: 6, sniper: 26, marksman: 20, cannon: 16, beam: 10 };
+const PREF_DIST = { melee: 1.6, pistol: 12, rifle: 14, shotgun: 6, sniper: 26, marksman: 20, cannon: 16, beam: 10 };
 const wrap = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
 
 export class Bot {
@@ -61,8 +61,8 @@ export class Bot {
 				const nx = dx / dist, nz = dz / dist, pref = PREF_DIST[this.weapon.type] ?? 12;
 				this.strafeT -= dt;
 				if (this.strafeT <= 0) { this.strafeDir *= Math.random() < 0.6 ? -1 : 1; this.strafeT = 0.5 + Math.random() * 1.1; }
-				const range = dist > pref + 2 ? 1 : dist < pref - 3 ? -1 : 0;
-				const sniper = this.weapon.type === 'sniper';
+				const melee = !!this.weapon.melee, range = melee ? (dist > pref ? 1 : 0) : dist > pref + 2 ? 1 : dist < pref - 3 ? -1 : 0;
+				const sniper = this.weapon.type === 'sniper' || melee;
 				mx = nx * range + -nz * this.strafeDir * this.p.strafe * (sniper ? 0.2 : 1);
 				mz = nz * range + nx * this.strafeDir * this.p.strafe * (sniper ? 0.2 : 1);
 			} else {
@@ -91,6 +91,13 @@ export class Bot {
 
 		// 사격
 		this.fireCd -= dt; this.burstPause -= dt;
+		if (this.weapon.melee) { // 카타나: 붙어서 벤다 (사거리·간격은 무기 수치)
+			if (!canAct || !sees || this.seeT < this.p.reaction) return null;
+			const reach = this.weapon.melee.reach * 0.75, d = Math.hypot(target.pos.x - this.pos.x, target.pos.z - this.pos.z);
+			if (d > reach || this.fireCd > 0) return null;
+			this.fireCd = this.weapon.interval * 1.7;
+			return { melee: true, reach, dmg: Math.round(this.weapon.damage * this.p.dmgMult), weapon: this.weapon };
+		}
 		if (this.reloadT > 0) { this.reloadT -= dt; if (this.reloadT <= 0) this.ammo = this.weapon.mag; return null; }
 		if (!canAct || !sees || this.seeT < this.p.reaction || !aimOk) return null;
 		if (this.ammo <= 0) { this.reloadT = this.weapon.reload * 1.15; return null; }

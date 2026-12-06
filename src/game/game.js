@@ -6,7 +6,8 @@ import { hasLineOfSight, BODY } from '../core/collision.js';
 import { WEAPONS, SKINS, CATEGORIES } from '../core/weapons.js';
 import { buildArena } from '../engine/arena.js';
 import { createHumanoid, animateHumanoid } from '../engine/humanoid.js';
-import { createCineScene } from '../engine/cine.js';
+import { createStoryCine } from '../engine/cine.js';
+import { createPerson } from '../engine/cast.js';
 import { RemoteFoe } from './remote.js';
 import { createViewmodel, modelClone } from '../engine/viewmodel.js';
 import { createFx } from '../engine/fx.js';
@@ -34,12 +35,13 @@ export class Game {
 		this.cfg = cfg; this.map = buildMap(cfg.mapId);
 		this.arena = buildArena(this.rd.scene, this.map);
 		this.bot = new Bot(cfg.bot);
-		this.botMesh = createHumanoid(cfg.bot.color, cfg.bot.color); this.rd.scene.add(this.botMesh);
+		this.botMesh = cfg.bot.cast ? createPerson(cfg.bot.cast, { hold: cfg.bot.weapon === 'katana' ? 'katana' : 'rifle' }) : createHumanoid(cfg.bot.color, cfg.bot.color); this.rd.scene.add(this.botMesh);
+		this.toWin = cfg.toWin ?? RULES.roundsToWin; this.botToWin = cfg.botToWin ?? this.toWin; this.hud.setToWin(this.toWin, this.botToWin);
 		this.player.loadout = cfg.loadout; this.player.weaponId = cfg.loadout[0]; this.player.prevId = cfg.loadout[1];
 		this.wins = { player: 0, bot: 0 }; this.round = 0; this.stats = { kills: 0, deaths: 0, headshots: 0 };
 		this.viewmodel.set(this.player.weapon, this.skinFor(this.player.weaponId));
 		sfx.startAmbient(cfg.mapId === 'vault' ? 'vault' : 'foundry');
-		this.hud.showHud(true); this.hud.setBot(cfg.bot.name);
+		this.hud.showHud(true); this.hud.setBot(cfg.bot.name); this.counterLabel();
 		this.nextRound();
 	}
 
@@ -56,7 +58,7 @@ export class Game {
 		const o = cfg.opp, tint = SKINS[o.skin]?.accent ?? 0xff6a8a;
 		this.cfg = { ...cfg, mapId: cfg.mapId, bot: { name: o.name, difficulty: cfg.ranked ? 3 : 1, color: tint } };
 		this.map = buildMap(cfg.mapId); this.arena = buildArena(this.rd.scene, this.map);
-		this.bot = new RemoteFoe(); this.botMesh = createHumanoid(tint, tint); this.rd.scene.add(this.botMesh);
+		this.toWin = this.botToWin = RULES.roundsToWin; this.hud.setToWin(this.toWin, this.botToWin); this.bot = new RemoteFoe(); this.botMesh = createHumanoid(tint, tint); this.rd.scene.add(this.botMesh);
 		this.online = { net, you: cfg.you, ranked: cfg.ranked, sendT: 0, pend: 0, sentDead: false, oppRp: o.rp ?? 0, myRp: cfg.myRp ?? 0, over: false, snow: cfg.mode === 'snow' };
 		this.player.loadout = cfg.loadout; this.player.weaponId = cfg.loadout[0]; this.player.prevId = cfg.loadout[1];
 		this.wins = { player: 0, bot: 0 }; this.round = 0; this.stats = { kills: 0, deaths: 0, headshots: 0 };
@@ -96,14 +98,14 @@ export class Game {
 					p.resetRound(ps, ps.z < 0 ? 1 : -1, this.cfg.mode === 'snow'); this.bot.reset(bs, bs.z < 0 ? 1 : -1);
 					this.viewmodel.cancelReload(); this.clearThrown(); this.fx.clear(); on.sentDead = false; on.pend = 0;
 					this.state = 'countdown'; this.timer = m.time; this.roundTime = RULES.roundTime; this.lastBeep = 99; this.lastHitZone = null;
-					this.hud.round(this.round, this.wins); this.hud.banner(`ROUND ${this.round}`, this.cfg.bot.name + ' 와(과) 결투', 1.4);
+					this.hud.round(this.round, this.wins); this.counterLabel(); this.hud.banner(`ROUND ${this.round}`, this.cfg.bot.name + ' 와(과) 결투', 1.4);
 				} else if (m.phase === 'live') {
 					this.state = 'live'; this.roundTime = m.time; sfx.play('go'); this.hud.count('FIGHT');
 				} else if (m.phase === 'roundEnd') {
 					this.state = 'roundEnd'; this.timer = m.time;
 					const out = m.winner === me ? 'player' : m.winner === -1 ? 'draw' : 'bot';
 					if (out === 'player') { this.stats.kills++; if (this.lastHitZone === 'head') this.stats.headshots++; sfx.play('kill'); } else if (out === 'bot') this.stats.deaths++;
-					this.hud.round(this.round, this.wins);
+					this.hud.round(this.round, this.wins); this.counterLabel();
 					this.hud.banner(out === 'player' ? 'ROUND 승리' : out === 'bot' ? 'ROUND 패배' : '무승부', out === 'draw' ? '다시 시작합니다' : `${this.wins.player} : ${this.wins.bot}`, 2.6, out);
 				}
 				break;
@@ -153,13 +155,14 @@ export class Game {
 	}
 
 	// ---------- 컷신: 아레나 + 주인공/상대 + 카메라 연출 ----------
-	cineStart(mapId, rivalColor = null) {
+	cineStart(mapId, story = {}) {
 		this.stopMatch();
 		this.map = buildMap(mapId); this.arena = buildArena(this.rd.scene, this.map); this.viewmodel.hide();
-		this.cine = createCineScene(this.rd.scene, rivalColor, rivalColor !== null);
+		this.cine = createStoryCine(this.rd.scene, story);
 		sfx.startAmbient(mapId === 'vault' ? 'vault' : 'foundry'); this.state = 'cine';
 	}
 	cineShot(id) { this.cine?.shot(id); }
+	cineAct(a) { this.cine?.act?.(a); }
 
 	stopMatch() {
 		if (this.online) { this.online.net.close(); this.online = null; }
@@ -267,7 +270,7 @@ export class Game {
 		this.viewmodel.cancelReload(); this.clearThrown(); this.fx.clear();
 		this.state = 'countdown'; this.timer = RULES.countdown; this.roundTime = RULES.roundTime; this.lastBeep = 99;
 		this.lastHitZone = null; this.botDeadT = 0;
-		this.hud.round(this.round, this.wins);
+		this.hud.round(this.round, this.wins); this.counterLabel();
 		this.hud.banner(`ROUND ${this.round}`, this.cfg.bot.name + ' 와(과) 결투', 1.4);
 	}
 
@@ -275,12 +278,12 @@ export class Game {
 		this.state = 'roundEnd'; this.timer = RULES.roundEndPause;
 		if (outcome === 'player') { this.wins.player++; this.stats.kills++; if (this.lastHitZone === 'head') this.stats.headshots++; sfx.play('kill'); }
 		else if (outcome === 'bot') { this.wins.bot++; this.stats.deaths++; }
-		this.hud.round(this.round, this.wins);
+		this.hud.round(this.round, this.wins); this.counterLabel();
 		this.hud.banner(outcome === 'player' ? 'ROUND 승리' : outcome === 'bot' ? 'ROUND 패배' : '무승부', outcome === 'draw' ? '다시 시작합니다' : `${this.wins.player} : ${this.wins.bot}`, 2.6, outcome);
 	}
 
 	finishMatch() {
-		const winner = matchWinner(this.wins.player, this.wins.bot);
+		const winner = matchWinner(this.wins.player, this.wins.bot, this.toWin, this.botToWin);
 		const won = winner === 'player';
 		const reward = matchReward({ won, kills: this.stats.kills, deaths: this.stats.deaths, headshots: this.stats.headshots, difficulty: this.cfg.bot.difficulty });
 		// RP는 랭크전(AI 봇)에서만 변한다
@@ -313,7 +316,7 @@ export class Game {
 			this.fireShot(player.tryFire(input, true, this.autoFlag()));
 			this.updateThrown(dt); this.updateFoeBalls(dt);
 			const bs = bot.update(dt, player, this.map, true);
-			if (bs) this.botShoot(bs);
+			if (bs) bs.melee ? this.botMelee(bs) : this.botShoot(bs);
 			this.roundTime -= dt;
 			const out = roundOutcome(player.hp / RULES.maxHealth, bot.hp / bot.maxHp, this.roundTime <= 0);
 			if (out) this.endRound(out);
@@ -325,7 +328,7 @@ export class Game {
 				if (n !== this.lastBeep && n > 0) { this.lastBeep = n; sfx.play('beep'); this.hud.count(n); }
 				if (this.timer <= 0) { this.state = 'live'; sfx.play('go'); this.hud.count('FIGHT'); }
 			} else if (this.state === 'roundEnd' && this.timer <= 0) {
-				if (matchWinner(this.wins.player, this.wins.bot)) this.finishMatch(); else this.nextRound();
+				if (matchWinner(this.wins.player, this.wins.bot, this.toWin, this.botToWin)) this.finishMatch(); else this.nextRound();
 			}
 		}
 		if (this.state === 'live' || this.state === 'roundEnd') bot.update(0, player, this.map, false);
@@ -595,6 +598,17 @@ export class Game {
 		this.thrown.length = 0; this.fires.length = 0; this.foeBalls.length = 0;
 	}
 
+	// 스토리 '보안요원 n/5' 같은 처치 수 표시
+	counterLabel() { if (this.cfg?.counter) this.hud.setBot(`${this.cfg.bot.name} ${this.wins.player}/${this.toWin}${this.cfg.versus ? '  (' + this.cfg.versus + ')' : ''}`); }
+
+	// 근접 봇(카타나)의 베기: 사거리 안이면 플레이어에게 피해, 팔을 휘두르는 연출
+	botMelee(s) {
+		if (this.botMesh) this.botMesh.userData.swing = 0.28;
+		sfx.play('knife');
+		const p = this.player, dx = p.pos.x - this.bot.pos.x, dz = p.pos.z - this.bot.pos.z;
+		if (Math.hypot(dx, dz) <= s.reach + 0.3 && p.alive) { this.damagePlayer(s.dmg, { x: this.bot.pos.x, z: this.bot.pos.z }); sfx.play('hurt'); }
+	}
+
 	botShoot(s) {
 		const p = this.player, eye = s.origin;
 		const dist = Math.hypot(p.pos.x - eye.x, p.pos.z - eye.z);
@@ -688,7 +702,7 @@ export class Game {
 		if (this.botMesh && bot) {
 			this.botMesh.position.set(bot.pos.x, bot.pos.y, bot.pos.z); this.botMesh.rotation.y = bot.yaw;
 			animateHumanoid(this.botMesh, dt, bot.speed, !bot.alive);
-			this.botMesh.userData.armR.rotation.x = -1.2 + bot.pitch * 0.8; this.botMesh.userData.head.rotation.x = -bot.pitch * 0.5;
+			const sw = this.botMesh.userData; sw.swing = Math.max(0, (sw.swing ?? 0) - dt); this.botMesh.userData.armR.rotation.x = -1.2 + bot.pitch * 0.8 - Math.sin(sw.swing / 0.28 * Math.PI) * 1.1; this.botMesh.userData.head.rotation.x = -bot.pitch * 0.5;
 		}
 		this.arena?.update(dt); this.fx.update(dt);
 		rd.grade.uniforms.hurt.value = Math.max(0, rd.grade.uniforms.hurt.value - dt * 2) + (this.shake > 0.45 ? 0.05 : 0);

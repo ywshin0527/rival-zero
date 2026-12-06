@@ -5,7 +5,7 @@ import { Input } from './game/input.js';
 import { createHud } from './game/hud.js';
 import { Game } from './game/game.js';
 import { createUi } from './game/ui.js';
-import { CHAPTERS, ENDING } from './core/story.js';
+import { CHAPTERS } from './core/story.js';
 import { SNOW } from './core/snow.js';
 import { loadSave, writeSave, applyResult, defaultSave, loadoutList, rollDaily, openSecretCase } from './core/progress.js';
 import { unseenPatches, latestPatch, nextPatchAt } from './core/patchnotes.js';
@@ -100,14 +100,16 @@ const ui = createUi({
 	startOnline,
 	onNet: m => game.onNet(m),
 	onNetClose: () => { if (game.online && game.state !== 'matchEnd') game.finishOnline(false, 'lost'); },
-	cineStart: (mapId, color) => game.cineStart(mapId, color),
+	cineStart: (mapId, story) => game.cineStart(mapId, story),
 	cineShot: id => game.cineShot(id),
+	cineAct: a => game.cineAct(a),
 	cineEnd: mapId => game.menuScene(mapId),
 });
 
 function startMatch(cfg) {
 	sfx.resumeAudio(); lobbyEl.classList.add('hidden');
-	lastCfg = { ...cfg, skin: save.skin, weaponSkins: save.weaponSkins, loadout: cfg.mode === 'snow' ? ['snowball'] : loadoutList(save), myRp: save.rp, placing: isPlacing(save.rankedPlayed) };
+	const lo = cfg.mode === 'snow' ? ['snowball'] : loadoutList(save);
+	lastCfg = { ...cfg, skin: save.skin, weaponSkins: save.weaponSkins, loadout: cfg.equip ? [cfg.equip, ...lo.filter(id => id !== cfg.equip)].slice(0, 4) : lo, myRp: save.rp, placing: isPlacing(save.rankedPlayed) };
 	lastChapter = cfg.chapterIndex ?? null;
 	ui.hideAll();
 	game.startMatch(lastCfg);
@@ -132,17 +134,14 @@ game.onSecret = () => {
 };
 game.onMatchEnd = (r) => {
 	input.enabled = false;
-	const before = save.chapter;
+	const before = save.story ?? 0;
 	r.rankBefore = rankFor(save.rp).name; r.placedBefore = isPlacing(save.rankedPlayed);
 	save = applyResult(save, r); persist();
 	game.menuScene('vault');
 	const cleared = r.won && r.chapterIndex !== undefined && r.chapterIndex === before;
-	const finish = () => ui.result(r, cleared && save.chapter < CHAPTERS.length);
-	if (cleared) {
-		const c = CHAPTERS[r.chapterIndex], scene = { mapId: c.map, rivalColor: c.color };
-		const last = r.chapterIndex === CHAPTERS.length - 1;
-		ui.playCine(c.outro, scene, last ? () => ui.playCine(ENDING, { mapId: 'vault' }, finish) : finish);
-	} else finish();
+	const finish = () => ui.result(r, r.won && r.chapterIndex !== undefined && (save.story ?? 0) < CHAPTERS.length);
+	if (r.won && r.chapterIndex !== undefined) ui.chapterOutro(r.chapterIndex, finish); // 챕터를 이길 때마다 마무리 컷신 (다시 깨도 나온다)
+	else finish();
 };
 
 input.onLockChange = (locked) => {
@@ -186,7 +185,7 @@ document.getElementById('p-resume').onclick = resume;
 document.getElementById('p-quit').onclick = () => { const f = game.forfeitResult(); if (f) { save = applyResult(save, f); persist(); } game.stopMatch(); game.paused = false; input.enabled = false; toMenu(); };
 document.getElementById('r-menu').onclick = () => toMenu();
 document.getElementById('r-retry').onclick = () => { if (lastCfg) startMatch(lastCfg); };
-document.getElementById('r-next').onclick = () => { if (lastChapter !== null) ui.startChapter(save.chapter); };
+document.getElementById('r-next').onclick = () => { if (lastChapter !== null) ui.startChapter(Math.min(save.story ?? 0, CHAPTERS.length - 1)); };
 document.addEventListener('pointerdown', () => sfx.resumeAudio(), { once: true });
 
 await preloadWeaponModels();

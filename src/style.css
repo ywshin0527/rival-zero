@@ -312,3 +312,6 @@ body.is-touch #lb-play { width: 120px; padding: 6px 0; font-size: 17px; letter-s
 .sight-set .ghost { padding: 6px 14px; font-size: 13px; min-height: 0; }
 
 .prevbox, #sight-prev { position: relative; height: 110px; margin: 10px 0; border-radius: 10px; background: radial-gradient(circle at 50% 50%, #2b3350, #11141f); overflow: hidden; }
+#cine-tag { font-style: normal; color: var(--dim); font-size: 13px; margin-left: 12px; letter-spacing: .08em; }
+#cine small[data-who="나"] { color: #7ad8ff; } #cine small[data-who="친구"] { color: #ffd27a; } #cine small[data-who="보안요원"] { color: #ff8a8a; } #cine small[data-who="내레이션"] { color: #b9c0cc; }
+#s-choice #ch-prompt { font-size: clamp(20px, 2.6vw, 30px); margin-bottom: 22px; }

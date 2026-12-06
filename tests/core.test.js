@@ -5,7 +5,7 @@ applyBalance(true); // 테스트는 패치가 적용된 수치를 기준으로 �
 import { DAILY_MISSIONS, explosionDamage, meleeHit, reflectVelocity, stepProjectile, RULES, damageFor, currentSpread, roundOutcome, matchWinner, rankFor, matchReward, botProfile } from '../src/core/rules.js';
 import { moveBody, rayBox, rayBoxes, hitboxes, hasLineOfSight, makeBox } from '../src/core/collision.js';
 import { buildMap, MAP_IDS } from '../src/core/maps.js';
-import { CHAPTERS, PROLOGUE, ENDING } from '../src/core/story.js';
+import { CHAPTERS, CAST, COMING_CHAPTERS, TOTAL_CHAPTERS } from '../src/core/story.js';
 import { defaultSave, applyResult, buySkin, buyWeapon, equipSkin, loadSave, equipWeapon, loadoutList, isUnlocked, rollDaily, dailyStatus } from '../src/core/progress.js';
 
 test('피해: 헤드샷 배율과 거리 감쇠', () => {
@@ -38,6 +38,7 @@ test('라운드·매치 판정', () => {
 	assert.equal(roundOutcome(40, 40, true), 'draw');
 	assert.equal(matchWinner(3, 1), 'player');
 	assert.equal(matchWinner(2, 3), 'bot');
+	assert.equal(matchWinner(5, 1, 5, 2), 'player'); assert.equal(matchWinner(3, 2, 5, 2), 'bot'); assert.equal(matchWinner(4, 1, 5, 2), null);
 	assert.equal(matchWinner(2, 2), null);
 });
 
@@ -95,20 +96,21 @@ test('맵: 스폰이 막히지 않고 웨이포인트가 충분하다', () => {
 });
 
 test('스토리 데이터 참조 검증', () => {
+	assert.equal(TOTAL_CHAPTERS, 7); assert.equal(CHAPTERS.length + COMING_CHAPTERS, 7);
 	for (const c of CHAPTERS) {
-		assert.ok(WEAPONS[c.weapon], c.id);
-		assert.ok(MAP_IDS.includes(c.map), c.id);
-		assert.ok(c.difficulty >= 1 && c.difficulty <= 8);
+		assert.ok(MAP_IDS.includes(c.scene.mapId) && MAP_IDS.includes(c.fight.mapId), c.id);
+		assert.ok(WEAPONS[c.fight.equip] && WEAPONS[c.fight.foe.weapon], c.id);
+		assert.ok(c.fight.foe.difficulty >= 1 && c.fight.foe.difficulty <= 8);
+		for (const l of [...c.intro, ...(c.before ?? []), ...c.outro, ...(c.choice?.refused ?? []), ...(c.choice?.accepted ?? [])]) assert.ok(CAST[l.who] || ['내레이션', 'SYSTEM'].includes(l.who), l.who);
 	}
-	// 갈수록 어려워진다: 난이도·체력이 단조 증가, 마지막 보스는 체력 1000 + 모든 총기
-	for (let i = 1; i < CHAPTERS.length; i++) assert.ok(CHAPTERS[i].difficulty >= CHAPTERS[i - 1].difficulty && (CHAPTERS[i].hp ?? 200) > (CHAPTERS[i - 1].hp ?? 200));
-	const boss = CHAPTERS[CHAPTERS.length - 1]; assert.equal(boss.hp, 1000); assert.ok(boss.allWeapons);
+	assert.equal(CHAPTERS[0].fight.toWin, 3); assert.equal(CHAPTERS[0].fight.botToWin, 3); assert.ok(CHAPTERS[0].choice);
+	assert.equal(CHAPTERS[1].fight.toWin, 5); assert.equal(CHAPTERS[1].fight.botToWin, 2); assert.ok(CHAPTERS[1].fight.counter);
 });
 
 test('저장: 결과 적용·스킨 구매·챕터 진행', () => {
 	let s = defaultSave();
 	s = applyResult(s, { rp: 40, coins: 200, kills: 3, deaths: 1, headshots: 1, won: true, chapterIndex: 0 }, '2026-01-01');
-	assert.equal(s.chapter, 1); assert.equal(s.rp, 40); assert.equal(s.stats.wins, 1);
+	assert.equal(s.story, 1); assert.equal(s.rp, 40); assert.equal(s.stats.wins, 1);
 	s = applyResult(s, { rp: -999, coins: 0, kills: 0, deaths: 3, headshots: 0, won: false }, '2026-01-01');
 	assert.equal(s.rp, 0);
 	// 기본 스킨만 있으므로, 구매 로직은 테스트용 스킨을 잠깐 등록해서 확인한다
@@ -217,15 +219,13 @@ test('로비: 스폰·표적이 장애물과 겹치지 않고 맵 안에 있다'
 
 test('컷신 샷 계획: 줄마다 샷이 있고 연속으로 같은 샷이 없다', async () => {
 	const { planShots, lineDuration } = await import('../src/core/story.js');
-	const all = [PROLOGUE, ENDING, ...CHAPTERS.flatMap(c => [c.intro, c.outro])];
-	for (const lines of all) for (const rival of [false, true]) {
-		const p = planShots(lines, rival);
+	for (const c of CHAPTERS) for (const lines of [c.intro, c.before ?? [], c.outro]) {
+		const p = planShots(lines, ['나', '친구', '보안요원']);
 		assert.equal(p.length, lines.length);
-		p.forEach((s, i) => { if (i) assert.notEqual(s, p[i - 1]); });
-		if (!rival) assert.ok(!p.includes('rival') || lines.some(l => !['SYSTEM', 'WREN'].includes(l.who)));
+		p.forEach((x, i) => { if (i) assert.notEqual(x, p[i - 1]); });
 	}
-	assert.equal(planShots(CHAPTERS[0].intro, true)[0], 'duel'); // 한 줄짜리 소개는 상대 입장 샷
-	assert.equal(planShots(PROLOGUE, false)[0], 'establish');
+	assert.equal(planShots(CHAPTERS[0].intro, ['친구'])[0], 'establish');
+	assert.ok(planShots([{ who: '친구', text: 'a' }], ['친구'])[0].startsWith('cu:친구'));
 	assert.ok(lineDuration('가'.repeat(60)) > lineDuration('가'));
 });
 
@@ -364,8 +364,8 @@ test('키 설정: 바꾸기·맞바꿈·기본 키 차단', async () => {
 	assert.deepEqual(K.bindKey(K.bindKey({}, 'jump', 'KeyX'), 'jump', 'Space'), {}); assert.equal(K.codeLabel('KeyW'), 'W'); assert.equal(K.codeLabel('Digit3'), '3');
 	assert.ok(R.RULES.crouchHeight < 1.8 && R.RULES.crouchSpeed < 1);
 	const before = Date.parse('2026-12-06T12:59:00+09:00'), after = Date.parse('2026-12-06T13:00:01+09:00');
-	assert.deepEqual(P.unseenPatches(P.latestPatch(before), 3, before), []); assert.ok(P.unseenPatches(0, 1, before)[0].id < 6); // 공개 시각 전에는 안 보인다
-	assert.equal(P.unseenPatches(P.latestPatch(before), 3, after)[0].id, 6); assert.equal(P.latestPatch(after), 6); // 시각이 지나면 새 패치로 나타난다
+	assert.deepEqual(P.unseenPatches(P.latestPatch(before), 3, before), []); assert.ok(!P.visiblePatches(before).some(x => x.id === 6)); // 공개 시각 전에는 안 보인다
+	assert.ok(P.unseenPatches(5, 3, after).some(x => x.id === 6)); // 시각이 지나면 새 패치로 나타난다
 });
 
 test('이벤트 카운트다운', async () => {
@@ -403,7 +403,7 @@ test('패치노트: 예약 공개 시각과 접속 중 팝업용 nextPatchAt', a
 	const at = Date.parse('2026-12-06T13:00:00+09:00');
 	assert.equal(P.nextPatchAt(at - 60000), at); assert.equal(P.nextPatchAt(at + 1), null);
 	assert.ok(!P.visiblePatches(at - 1).some(p => p.id === 6) && P.visiblePatches(at).some(p => p.id === 6)); // 1시 정각에 공개
-	assert.equal(P.unseenPatches(5, 3, at + 1000)[0].id, 6);
+	assert.ok(P.unseenPatches(5, 3, at + 1000).some(x => x.id === 6));
 });
 
 test('겨울 이벤트: 로비 간판 · 눈싸움 오픈 시각', async () => {

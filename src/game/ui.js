@@ -1,6 +1,6 @@
 import { WEAPONS, WEAPON_ORDER, botWeaponIds, SKINS, SKIN_ORDER, CATEGORIES, CATEGORY_LABEL, weaponsOf } from '../core/weapons.js';
 import { QUICK_MAP_IDS as MAP_IDS, SNOW_MAP_IDS, buildMap } from '../core/maps.js';
-import { CHAPTERS, PROLOGUE, ENDING, planShots, lineDuration } from '../core/story.js';
+import { CHAPTERS, COMING_CHAPTERS, TOTAL_CHAPTERS, CAST, planShots, lineDuration } from '../core/story.js';
 import { KEY_ACTIONS, bindKey, codeLabel } from '../core/keys.js';
 import { visiblePatches } from '../core/patchnotes.js';
 import { rankFor, rankedBotDifficulty, isPlacing, rankLabel, placementLeft } from '../core/rules.js';
@@ -43,28 +43,39 @@ export function createUi(api) {
 	$('lb-shop').onclick = () => { arTab = 'skin'; sfx.play('click'); show('armory'); };
 
 	function renderStory() {
-		const s = api.save(), box = $('chapters'); box.innerHTML = '';
-		CHAPTERS.forEach((c, i) => {
-			const locked = i > s.chapter, done = i < s.chapter;
-			const b = document.createElement('button'); b.className = 'card' + (locked ? ' locked' : '') + (done ? ' done' : '');
-			b.innerHTML = `<small>CHAPTER ${i + 1}</small><b>${c.title}</b><small>vs ${c.rival} · ${MAP_NAMES[c.map]}</small><div class="sw" style="background:${hex(c.color)}"></div><span class="tag">${locked ? 'LOCKED' : done ? 'CLEARED' : 'PLAY'}</span>`;
+		const s = api.save(), box = $('chapters'), cur = s.story ?? 0; box.innerHTML = '';
+		for (let i = 0; i < TOTAL_CHAPTERS; i++) {
+			const c = CHAPTERS[i], b = document.createElement('button');
+			if (!c) { b.className = 'card locked'; b.innerHTML = `<small>CHAPTER ${i + 1}</small><b>???</b><small>이야기를 준비하고 있어요</small><div class="sw" style="background:#444"></div><span class="tag">COMING SOON</span>`; box.appendChild(b); continue; }
+			const locked = i > cur, done = i < cur;
+			b.className = 'card' + (locked ? ' locked' : '') + (done ? ' done' : '');
+			b.innerHTML = `<small>CHAPTER ${i + 1}</small><b>${c.title}</b><small>${c.sub}</small><div class="sw" style="background:${hex(c.color)}"></div><span class="tag">${locked ? 'LOCKED' : done ? 'CLEARED' : 'PLAY'}</span>`;
 			if (!locked) b.onclick = () => startChapter(i);
 			box.appendChild(b);
-		});
+		}
 	}
-
+	const storyScene = (c, extra = {}) => ({ mapId: c.scene.mapId, story: { cast: c.scene.cast, mood: c.scene.mood, ...extra } });
+	// 챕터 시작: 도입 컷신 → (선택지) → (전투 전 컷신) → 전투. 전투에서 지면 '다시 하기'로 컷신 없이 바로 재도전한다.
 	function startChapter(i) {
-		const c = CHAPTERS[i];
-		const go = () => api.startMatch({ mapId: c.map, bot: { name: c.rival, weapon: c.weapon, difficulty: c.difficulty, color: c.color, hp: c.hp, allWeapons: c.allWeapons }, chapterIndex: i });
-		const intro = () => playCine(c.intro, { mapId: c.map, rivalColor: c.color }, go);
-		if (i === 0 && !api.save().seenIntro) { api.markIntro(); playCine(PROLOGUE, { mapId: 'skyline' }, intro); } else intro();
+		const c = CHAPTERS[i], f = c.fight;
+		const go = () => api.startMatch({ mapId: f.mapId, toWin: f.toWin, botToWin: f.botToWin, equip: f.equip, counter: f.counter, versus: f.versus, chapterIndex: i, bot: { name: f.foe.name, cast: f.foe.cast, weapon: f.foe.weapon, difficulty: f.foe.difficulty, color: f.foe.color, hp: f.foe.hp } });
+		const before = () => c.before ? playCine(c.before, storyScene(c), go) : go();
+		const choose = () => c.choice ? askChoice(c.choice, before) : before();
+		playCine(c.intro, storyScene(c), choose);
 	}
+	// 수락/거절 선택: 거절하면 상대가 다시 졸라서 수락할 때까지 반복된다
+	function askChoice(ch, then) {
+		$('ch-prompt').textContent = ch.prompt; $('ch-yes').textContent = ch.accept; $('ch-no').textContent = ch.refuse; show('choice');
+		$('ch-yes').onclick = () => { sfx.play('click'); playCine(ch.accepted, { mapId: CHAPTERS[0].scene.mapId, story: { cast: ['친구'], mood: 'dawn' } }, then); };
+		$('ch-no').onclick = () => { sfx.play('click'); playCine(ch.refused, { mapId: CHAPTERS[0].scene.mapId, story: { cast: ['친구'], mood: 'dawn' } }, () => askChoice(ch, then)); };
+	}
+	function chapterOutro(i, done) { const c = CHAPTERS[i]; playCine(c.outro, storyScene(c), done); }
 
 	// 애니메이션 컷신: 3D 장면 + 카메라 연출 + 레터박스 + 타이핑 자막. 자동 진행, 클릭/Space로 넘김, SKIP으로 건너뜀.
 	function playCine(lines, scene, done) {
 		if (!lines.length) return done();
-		show('cine'); api.cineStart(scene.mapId, scene.rivalColor ?? null);
-		const shots = planShots(lines, scene.rivalColor !== undefined);
+		show('cine'); api.cineStart(scene.mapId, scene.story ?? {});
+		const shots = planShots(lines, ['나', ...(scene.story?.cast ?? [])]);
 		const box = $('s-cine'); box.classList.remove('fadeout'); box.classList.add('fadein');
 		let idx = 0, ci = 0, timer = 0, auto = 0, full = '', over = false;
 		const finish = () => {
@@ -78,8 +89,9 @@ export function createUi(api) {
 			else auto = setTimeout(next, lineDuration(full) * 1000 - full.length * 28);
 		};
 		const line = () => {
-			const l = lines[idx]; $('cine-who').textContent = l.who; $('cine-who').dataset.who = l.who; full = l.text; ci = 0;
-			clearTimeout(timer); clearTimeout(auto); api.cineShot(shots[idx]); type();
+			const l = lines[idx], c = CAST[l.who];
+			$('cine-who').textContent = l.who; $('cine-who').dataset.who = l.who; $('cine-tag').textContent = c ? c.tag : ''; full = l.text; ci = 0;
+			clearTimeout(timer); clearTimeout(auto); api.cineShot(shots[idx]); if (l.act) api.cineAct(l.act); type();
 		};
 		function next() {
 			if (over) return;
@@ -385,5 +397,5 @@ export function createUi(api) {
 		t.onclick = () => t.remove(); document.body.appendChild(t); sfx.play('go'); setTimeout(() => t.remove(), 9000);
 	}
 
-	return { secretReveal, show, hideAll, patchNotes, eventToast, renderLobby, playCine, result, startChapter, ENDING, quick };
+	return { secretReveal, show, hideAll, patchNotes, eventToast, renderLobby, playCine, result, startChapter, chapterOutro, quick };
 }

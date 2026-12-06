@@ -63,9 +63,9 @@ export function roundOutcome(playerHp, botHp, timeUp) {
 	return playerHp > botHp ? 'player' : 'bot';
 }
 
-export function matchWinner(playerWins, botWins, toWin = RULES.roundsToWin) {
+export function matchWinner(playerWins, botWins, toWin = RULES.roundsToWin, botToWin = toWin) {
 	if (playerWins >= toWin) return 'player';
-	if (botWins >= toWin) return 'bot';
+	if (botWins >= botToWin) return 'bot';
 	return null;
 }
 

@@ -19,13 +19,15 @@ export function createHud() {
 	let bannerT = 0, hitT = 0, vigT = 0, lastSlots = '';
 	const arms = ['l', 'r', 't', 'b'].map(c => el.cross.querySelector('.' + c));
 
+	let toWin = RULES.roundsToWin, botToWin = RULES.roundsToWin;
 	return {
+		setToWin(n, b = n) { toWin = n; botToWin = b; },
 		lobby(v) { el.hud.classList.toggle('lobby', v); document.body.classList.toggle('in-lobby', v); },
 		showHud(v) { el.hud.classList.toggle('hidden', !v); },
 		setBot(name) { el.botName.textContent = name; },
 		round(n, wins) {
-			const pips = (w) => Array.from({ length: RULES.roundsToWin }, (_, i) => `<i class="${i < w ? 'on' : ''}"></i>`).join('');
-			el.sP.innerHTML = pips(wins.player); el.sB.innerHTML = pips(wins.bot);
+			const pips = (w, n) => Array.from({ length: n }, (_, i) => `<i class="${i < w ? 'on' : ''}"></i>`).join('');
+			el.sP.innerHTML = pips(wins.player, toWin); el.sB.innerHTML = pips(wins.bot, botToWin);
 		},
 		banner(title, sub, sec, cls = '') {
 			el.banner.className = 'on ' + cls; el.banner.querySelector('h1').textContent = title; el.banner.querySelector('p').textContent = sub;

@@ -24,7 +24,7 @@ export function dailyStatus(save) {
 const freeWeapons = () => Object.values(WEAPONS).filter(w => w.price === 0).map(w => w.id);
 
 export function defaultSave() {
-	return { rp: 0, rankedPlayed: 0, tickets: 0, coins: 0, chapter: 0, secretCase: false, backpack: [], weaponSkins: {}, skin: 'stock', ownedSkins: ['stock'], ownedWeapons: freeWeapons(), claimedEvents: [],
+	return { rp: 0, rankedPlayed: 0, tickets: 0, coins: 0, chapter: 0, story: 0, secretCase: false, backpack: [], weaponSkins: {}, skin: 'stock', ownedSkins: ['stock'], ownedWeapons: freeWeapons(), claimedEvents: [],
 		stats: { matches: 0, wins: 0, kills: 0, deaths: 0, headshots: 0 },
 		settings: { sens: 1.0, volume: 0.7, fov: 85, autoFire: false, keys: {}, sight: { shape: 'ring', color: '#ff2b2b', size: 1.0, thick: 1.0, alpha: 1.0, dot: true, glow: true, frame: '#0c0c10' }, crosshair: { color: '#ffffff', length: 9, thick: 2, gap: 6, dot: true, dotSize: 2, outline: true, alpha: 1, dynamic: true, hideTop: false } }, seenPatch: latestPatch(), seenIntro: false, loadout: { ...DEFAULT_LOADOUT }, daily: emptyDaily('') };
 }
@@ -51,7 +51,7 @@ export function applyResult(save, r, today = todayKey()) {
 	s.stats.matches++;
 	if (r.won) s.stats.wins++;
 	s.stats.kills += r.kills; s.stats.deaths += r.deaths; s.stats.headshots += r.headshots;
-	if (r.won && r.chapterIndex !== undefined && r.chapterIndex === s.chapter) s.chapter++;
+	if (r.won && r.chapterIndex !== undefined && r.chapterIndex === (s.story ?? 0)) s.story = (s.story ?? 0) + 1;
 	// 일일 임무 진행 + 새로 달성한 임무의 보상 지급
 	s.daily.play++; s.daily.kills += r.kills; s.daily.headshots = (s.daily.headshots ?? 0) + r.headshots; if (r.won) s.daily.wins++;
 	for (const m of dailyStatus(s)) if (m.done && !s.daily.paid.includes(m.id)) { s.daily.paid.push(m.id); s.coins += m.reward; }
