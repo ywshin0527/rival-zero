@@ -31,7 +31,7 @@ export const CHAPTERS = [
 			{ who: '내레이션', text: "연습이 끝난 뒤에도 아빠 생각은 사라지지 않았다." },
 		] },
 	{ id: 'c2', title: '아빠를 찾으러', sub: '산 입구의 보안요원', color: 0x6aff9a,
-		scene: { mapId: 'harbor', mood: 'dawn', cast: ['친구'] },
+		scene: { mapId: 'mountain', mood: 'dawn', cast: ['친구'] },
 		intro: [
 			{ who: '내레이션', text: "어느 날 신문이 나왔다. 군인 '???'가 나타났다는 기사였다." },
 			{ who: '나', text: "이 사진… 우리 아빠야! 틀림없어!" },
@@ -44,7 +44,7 @@ export const CHAPTERS = [
 			{ who: '친구', text: "인원은 다섯 명… 우리는 둘이야." },
 			{ who: '나', text: "그래도 아빠를 찾아야 해. 돌격소총을 들어!" },
 		],
-		fight: { mapId: 'skyline', equip: 'vx7', toWin: 5, botToWin: 2, label: '보안요원', counter: true, versus: '2 : 5',
+		fight: { mapId: 'mountain', equip: 'vx7', toWin: 5, botToWin: 2, label: '보안요원', counter: true, versus: '2 : 5',
 			foe: { name: '보안요원', cast: 'guard', weapon: 'katana', difficulty: 2, hp: 200, color: 0x2a2f38 } },
 		outro: [
 			{ who: '내레이션', text: "보안요원들이 모두 쓰러졌다. 마지막 한 명이 숨을 몰아쉬며 입을 열었다." },

@@ -65,6 +65,16 @@ const DEFS = {
 			B(0, -17, 8, 1.6, 2.5, 0, 'barrier'), B(-14, -17, 4, 2.4, 4, 0, 'crate'), B(14, -17, 4, 2.4, 4, 0, 'crate'), B(-5, -5, 3, 1.0, 3, 0, 'crate'), B(5, -5, 3, 1.0, 3, 0, 'crate')],
 		center: [B(0, 0, 9, 2.4, 6, 0, 'platform')],
 	},
+	// 스토리 전용: 산 입구(바위·소나무·흙길). 산봉우리와 숲은 engine/arena.js가 외벽 밖에 그린다.
+	mountain: {
+		name: '산 입구', theme: { sky: [0x4a78b8, 0xa9c8e0, 0xf3e6d0], fog: 0xb4c4cc, fogDensity: 0.013, sun: 0xffe2b8, sunPos: [-16, 20, -18],
+			sunPower: 2.8, hemi: [0xcfe0f0, 0x4a5a40, 0.95], accent: 0x8fd060, floor: 'concrete', wall: 'concrete', crate: 'concrete', env: 1.0, scenery: 'mountain',
+			floorTint: 0x8a7a62, tints: { crate: 0x6e6a62, barrier: 0x8a6a48, pillar: 0x2f5a30, step: 0x7a7468, platform: 0x5c5850, wall: 0x6a665c } },
+		// 바위 무더기, 통나무 장벽, 소나무 기둥으로 길이 꺾이는 산길
+		half: [B(-12, -9, 5, 1.6, 4, 0, 'crate'), B(12, -9, 5, 1.6, 4, 0, 'crate'), B(-6, -15, 2.2, 5, 2.2, 0, 'pillar'), B(6, -15, 2.2, 5, 2.2, 0, 'pillar'),
+			B(0, -19, 8, 1.1, 1.5, 0, 'barrier'), B(-15, -18, 4, 2.4, 5, 0, 'crate'), B(15, -18, 4, 2.4, 5, 0, 'crate'), B(-5, -5, 3, 1.0, 2, 0, 'barrier'), B(5, -5, 3, 1.0, 2, 0, 'barrier')],
+		center: [B(0, 0, 5, 1.6, 5, 0, 'crate'), B(-10, 0, 2.2, 5, 2.2, 0, 'pillar'), B(10, 0, 2.2, 5, 2.2, 0, 'pillar')],
+	},
 	vault: {
 		name: 'NEON VAULT', theme: { sky: [0x05030c, 0x1a0b33, 0x3a1466], fog: 0x1a0c33, fogDensity: 0.012, sun: 0xb8a0ff, sunPos: [0, 26, 8],
 			sunPower: 1.9, hemi: [0x8a6cff, 0x1a1030, 1.3], accent: 0xc050ff, floor: 'tile', wall: 'metal', crate: 'metal', env: 1.0 },
@@ -77,7 +87,8 @@ const DEFS = {
 
 export const MAP_IDS = Object.keys(DEFS);
 export const SNOW_MAP_IDS = ['sled', 'ski']; // 눈싸움 모드 전용 맵
-export const QUICK_MAP_IDS = MAP_IDS.filter(id => !SNOW_MAP_IDS.includes(id)); // 일반 대전(퀵매치·랭크·친선)에서 쓰는 맵
+export const STORY_MAP_IDS = ['mountain']; // 스토리 전용 맵
+export const QUICK_MAP_IDS = MAP_IDS.filter(id => !SNOW_MAP_IDS.includes(id) && !STORY_MAP_IDS.includes(id)); // 일반 대전(퀵매치·랭크·친선)에서 쓰는 맵
 
 function assemble(id, name, theme, props, spawns, extra = {}, dim = { hx: HX, hz: HZ }) {
 	const HX = dim.hx, HZ = dim.hz;

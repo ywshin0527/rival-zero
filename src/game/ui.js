@@ -15,7 +15,7 @@ import { connect, getServerUrl, setServerUrl } from '../net/client.js';
 const $ = id => document.getElementById(id);
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 const BOT_WEAPONS = botWeaponIds();
-const MAP_NAMES = { foundry: 'FOUNDRY', skyline: 'SKYLINE', harbor: 'HARBOR', vault: 'NEON VAULT', sled: '썰매장', ski: '스키장' };
+const MAP_NAMES = { foundry: 'FOUNDRY', skyline: 'SKYLINE', harbor: 'HARBOR', vault: 'NEON VAULT', sled: '썰매장', ski: '스키장', mountain: '산 입구' };
 
 // 화면 전환, 메뉴, 컷신. 게임 시작/저장은 콜백으로 main에 위임.
 export function createUi(api) {

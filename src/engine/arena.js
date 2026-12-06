@@ -15,6 +15,25 @@ function skyDome(colors) {
 	return new THREE.Mesh(new THREE.SphereGeometry(250, 32, 16), mat);
 }
 
+// 외벽 밖 풍경: 겹겹의 산봉우리(안개 속으로 옅어짐)와 소나무 숲. 난수는 고정 시드라 매번 같은 모습.
+function addMountains(group, map) {
+	let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+	const layers = [[150, 0x4a5a6a, 60, 16], [118, 0x586a70, 46, 14], [92, 0x5d7260, 32, 12]];
+	for (const [R, col, H, n] of layers) for (let i = 0; i < n; i++) {
+		const a = (i / n) * Math.PI * 2 + rnd() * 0.3, h = H * (0.7 + rnd() * 0.6), w = h * (0.55 + rnd() * 0.3);
+		const m = new THREE.Mesh(new THREE.ConeGeometry(w, h, 7 + (rnd() * 3 | 0)), new THREE.MeshStandardMaterial({ color: col, roughness: 1, flatShading: true }));
+		m.position.set(Math.cos(a) * R, h / 2 - 2, Math.sin(a) * R); m.rotation.y = rnd() * 6; group.add(m);
+		if (H > 30) { const cap = new THREE.Mesh(new THREE.ConeGeometry(w * 0.3, h * 0.28, 7), new THREE.MeshStandardMaterial({ color: 0xf2f6fa, roughness: 0.9, flatShading: true })); cap.position.set(m.position.x, m.position.y + h * 0.36, m.position.z); group.add(cap); }
+	}
+	const trunk = new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 1 }), leaf = new THREE.MeshStandardMaterial({ color: 0x2c5a34, roughness: 1, flatShading: true });
+	for (let i = 0; i < 70; i++) {
+		const side = i % 4, off = map.hx + 3 + rnd() * 16, along = (rnd() - 0.5) * (map.hz * 2 + 30), s = 0.8 + rnd() * 1.1;
+		const x = side < 2 ? (side ? off : -off) : along * 0.7, z = side < 2 ? along : (side === 2 ? map.hz + 3 + rnd() * 16 : -(map.hz + 3 + rnd() * 16));
+		const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * s, 0.25 * s, 1.6 * s, 6), trunk); tr.position.set(x, 0.8 * s, z); group.add(tr);
+		for (let k = 0; k < 3; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry((1.7 - k * 0.45) * s, 2.2 * s, 7), leaf); c.position.set(x, (2.2 + k * 1.3) * s, z); c.castShadow = true; group.add(c); }
+	}
+}
+
 export function buildArena(scene, map) {
 	const t = map.theme;
 	const group = new THREE.Group();
@@ -74,6 +93,8 @@ export function buildArena(scene, map) {
 	for (const [x, z] of [[-14, -10], [14, 10], [14, -10], [-14, 10]]) {
 		const l = new THREE.PointLight(t.accent, 18, 14, 2); l.position.set(x, 2.6, z); group.add(l);
 	}
+
+	if (t.scenery === 'mountain') addMountains(group, map);
 
 	// 떠다니는 먼지 입자
 	const n = 260, pos = new Float32Array(n * 3);
