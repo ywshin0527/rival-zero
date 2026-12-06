@@ -221,7 +221,15 @@ RAW.snowball = {
 	projectile: { speed: 30, gravity: 6, stick: 0, splat: true },
 	pose: { pos: [0.0, 0.0, 0.0], rot: [0.0, 0.0, 0.0] },
 };
-export const WEAPONS = Object.fromEntries([...WEAPON_ORDER, ...EVENT_ORDER].map((id, i) => [id, { ...DEFAULTS, ...RAW[id], slot: i + 1 }]));
+// NPC 전용 무기(무기고·봇 무기 풀에는 나오지 않음): 스토리 괴물의 휘두르기
+export const NPC_ORDER = ['smash'];
+RAW.smash = {
+	desc: '괴물의 거대한 주먹. 스토리 전용.',
+	id: 'smash', category: 'npc', name: 'SMASH', label: '괴물의 주먹', type: 'melee', model: 'axe', viewLen: 0.5,
+	swing: 'heavy', damage: 90, interval: 1.0, moveMult: 1.0, price: 0, melee: { reach: 4.6, arc: 130 },
+	pose: { pos: [0.02, 0.02, -0.02], rot: [0.75, 0.3, 0.0] },
+};
+export const WEAPONS = Object.fromEntries([...WEAPON_ORDER, ...EVENT_ORDER, ...NPC_ORDER].map((id, i) => [id, { ...DEFAULTS, ...RAW[id], slot: i + 1 }]));
 // 봇이 쓸 수 있는 무기(총기류): 주무기·보조무기 중 투사체·테이저 제외
 export const botWeaponIds = () => WEAPON_ORDER.filter(id => ['primary', 'secondary'].includes(WEAPONS[id].category) && !WEAPONS[id].projectile && WEAPONS[id].type !== 'taser' && WEAPONS[id].type !== 'throwing');
 export const weaponsOf = (cat) => WEAPON_ORDER.filter(id => WEAPONS[id].category === cat);

@@ -7,7 +7,7 @@ import { WEAPONS, SKINS, CATEGORIES } from '../core/weapons.js';
 import { buildArena } from '../engine/arena.js';
 import { createHumanoid, animateHumanoid } from '../engine/humanoid.js';
 import { createStoryCine } from '../engine/cine.js';
-import { createPerson } from '../engine/cast.js';
+import { createPerson, createMonster } from '../engine/cast.js';
 import { RemoteFoe } from './remote.js';
 import { createViewmodel, modelClone } from '../engine/viewmodel.js';
 import { createFx } from '../engine/fx.js';
@@ -34,8 +34,8 @@ export class Game {
 		this.stopMatch();
 		this.cfg = cfg; this.map = buildMap(cfg.mapId);
 		this.arena = buildArena(this.rd.scene, this.map);
-		this.bot = new Bot(cfg.bot);
-		this.botMesh = cfg.bot.cast ? createPerson(cfg.bot.cast, { hold: cfg.bot.weapon === 'katana' ? 'katana' : 'rifle' }) : createHumanoid(cfg.bot.color, cfg.bot.color); this.rd.scene.add(this.botMesh);
+		this.bot = new Bot(cfg.bot); if (cfg.bot.scale) { this.bot.height = BODY.height * cfg.bot.scale; this.bot.hitPad = (cfg.bot.scale - 1) * 0.3; }
+		this.botMesh = cfg.bot.cast === 'monster' ? createMonster({ scale: cfg.bot.scale }) : cfg.bot.cast ? createPerson(cfg.bot.cast, { hold: cfg.bot.weapon === 'katana' ? 'katana' : 'rifle' }) : createHumanoid(cfg.bot.color, cfg.bot.color); this.rd.scene.add(this.botMesh);
 		this.toWin = cfg.toWin ?? RULES.roundsToWin; this.botToWin = cfg.botToWin ?? this.toWin; this.hud.setToWin(this.toWin, this.botToWin);
 		this.player.loadout = cfg.loadout; this.player.weaponId = cfg.loadout[0]; this.player.prevId = cfg.loadout[1];
 		this.wins = { player: 0, bot: 0 }; this.round = 0; this.stats = { kills: 0, deaths: 0, headshots: 0 };

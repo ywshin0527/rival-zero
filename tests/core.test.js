@@ -96,7 +96,7 @@ test('맵: 스폰이 막히지 않고 웨이포인트가 충분하다', () => {
 });
 
 test('스토리 데이터 참조 검증', () => {
-	assert.equal(TOTAL_CHAPTERS, 7); assert.equal(CHAPTERS.length + COMING_CHAPTERS, 7);
+	assert.equal(TOTAL_CHAPTERS, 7); assert.equal(CHAPTERS.length, 3); assert.equal(CHAPTERS.length + COMING_CHAPTERS, 7);
 	for (const c of CHAPTERS) {
 		assert.ok(MAP_IDS.includes(c.scene.mapId) && MAP_IDS.includes(c.fight.mapId), c.id);
 		assert.ok(WEAPONS[c.fight.equip] && WEAPONS[c.fight.foe.weapon], c.id);
@@ -104,6 +104,7 @@ test('스토리 데이터 참조 검증', () => {
 		for (const l of [...c.intro, ...(c.before ?? []), ...c.outro, ...(c.choice?.refused ?? []), ...(c.choice?.accepted ?? [])]) assert.ok(CAST[l.who] || ['내레이션', 'SYSTEM'].includes(l.who), l.who);
 	}
 	assert.equal(CHAPTERS[0].fight.toWin, 3); assert.equal(CHAPTERS[0].fight.botToWin, 3); assert.ok(CHAPTERS[0].choice);
+	assert.equal(CHAPTERS[2].fight.foe.hp, 800); assert.equal(WEAPONS[CHAPTERS[2].fight.foe.weapon].category, 'npc'); // 챕터 3 괴물: 체력 많고 큰 주먹
 	assert.equal(CHAPTERS[1].fight.toWin, 5); assert.equal(CHAPTERS[1].fight.botToWin, 2); assert.ok(CHAPTERS[1].fight.counter);
 });
 
@@ -124,18 +125,18 @@ test('저장: 결과 적용·스킨 구매·챕터 진행', () => {
 });
 
 test('무기 데이터: 분류·슬롯·모델·썸네일·가격 유효', async () => {
-	const { WEAPON_ORDER, EVENT_ORDER, CATEGORIES, weaponsOf } = await import('../src/core/weapons.js');
+	const { WEAPON_ORDER, EVENT_ORDER, NPC_ORDER, CATEGORIES, weaponsOf } = await import('../src/core/weapons.js');
 	const fs = await import('node:fs');
 	const meta = JSON.parse(fs.readFileSync(new URL('../public/models/models.json', import.meta.url), 'utf8'));
 	assert.equal(new Set(WEAPON_ORDER).size, WEAPON_ORDER.length);
-	assert.deepEqual(Object.keys(WEAPONS).sort(), [...WEAPON_ORDER, ...EVENT_ORDER].sort());
-	assert.equal(new Set(Object.values(WEAPONS).map(w => w.slot)).size, WEAPON_ORDER.length + EVENT_ORDER.length);
+	assert.deepEqual(Object.keys(WEAPONS).sort(), [...WEAPON_ORDER, ...EVENT_ORDER, ...NPC_ORDER].sort());
+	assert.equal(new Set(Object.values(WEAPONS).map(w => w.slot)).size, WEAPON_ORDER.length + EVENT_ORDER.length + NPC_ORDER.length);
 	assert.deepEqual(CATEGORIES.map(c => weaponsOf(c).length), [11, 6, 5, 4]);
 	for (const w of Object.values(WEAPONS)) {
-		assert.ok(CATEGORIES.includes(w.category) || EVENT_ORDER.includes(w.id), w.id);
+		assert.ok(CATEGORIES.includes(w.category) || EVENT_ORDER.includes(w.id) || NPC_ORDER.includes(w.id), w.id);
 		assert.ok(Number.isInteger(w.price) && w.price >= 0, w.id);
 		assert.ok(w.interval > 0 && w.damage >= 0, w.id);
-		if (w.category === 'melee') assert.ok(w.melee.reach > 0 && w.melee.arc > 0, w.id);
+		if (w.category === 'melee' || NPC_ORDER.includes(w.id)) assert.ok(w.melee.reach > 0 && w.melee.arc > 0, w.id);
 		else if (w.category === 'utility') assert.ok(w.throwable.radius > 0 && w.mag > 0, w.id);
 		else if (EVENT_ORDER.includes(w.id)) assert.ok(w.mag > 0 && w.damage > 0 && w.projectile, w.id);
 		else assert.ok(w.mag > 0 && w.damage > 0 && typeof w.moveSpread === 'number', w.id);

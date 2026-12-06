@@ -15,7 +15,7 @@ import { connect, getServerUrl, setServerUrl } from '../net/client.js';
 const $ = id => document.getElementById(id);
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 const BOT_WEAPONS = botWeaponIds();
-const MAP_NAMES = { foundry: 'FOUNDRY', skyline: 'SKYLINE', harbor: 'HARBOR', vault: 'NEON VAULT', sled: '썰매장', ski: '스키장', mountain: '산 입구' };
+const MAP_NAMES = { foundry: 'FOUNDRY', skyline: 'SKYLINE', harbor: 'HARBOR', vault: 'NEON VAULT', sled: '썰매장', ski: '스키장', mountain: '산 입구', cave: '동굴' };
 
 // 화면 전환, 메뉴, 컷신. 게임 시작/저장은 콜백으로 main에 위임.
 export function createUi(api) {
@@ -58,7 +58,7 @@ export function createUi(api) {
 	// 챕터 시작: 도입 컷신 → (선택지) → (전투 전 컷신) → 전투. 전투에서 지면 '다시 하기'로 컷신 없이 바로 재도전한다.
 	function startChapter(i) {
 		const c = CHAPTERS[i], f = c.fight;
-		const go = () => api.startMatch({ mapId: f.mapId, toWin: f.toWin, botToWin: f.botToWin, equip: f.equip, counter: f.counter, versus: f.versus, chapterIndex: i, bot: { name: f.foe.name, cast: f.foe.cast, weapon: f.foe.weapon, difficulty: f.foe.difficulty, color: f.foe.color, hp: f.foe.hp } });
+		const go = () => api.startMatch({ mapId: f.mapId, toWin: f.toWin, botToWin: f.botToWin, equip: f.equip, counter: f.counter, versus: f.versus, chapterIndex: i, bot: { name: f.foe.name, cast: f.foe.cast, weapon: f.foe.weapon, difficulty: f.foe.difficulty, color: f.foe.color, hp: f.foe.hp, scale: f.foe.scale } });
 		const before = () => c.before ? playCine(c.before, storyScene(c), go) : go();
 		const choose = () => c.choice ? askChoice(c.choice, before) : before();
 		playCine(c.intro, storyScene(c), choose);

@@ -75,6 +75,16 @@ const DEFS = {
 			B(0, -19, 8, 1.1, 1.5, 0, 'barrier'), B(-15, -18, 4, 2.4, 5, 0, 'crate'), B(15, -18, 4, 2.4, 5, 0, 'crate'), B(-5, -5, 3, 1.0, 2, 0, 'barrier'), B(5, -5, 3, 1.0, 2, 0, 'barrier')],
 		center: [B(0, 0, 5, 1.6, 5, 0, 'crate'), B(-10, 0, 2.2, 5, 2.2, 0, 'pillar'), B(10, 0, 2.2, 5, 2.2, 0, 'pillar')],
 	},
+	// 스토리 전용: 어두운 동굴. 천장·종유석·횃불 빛은 engine/arena.js(scenery 'cave')가 만든다.
+	cave: {
+		name: '동굴', theme: { sky: [0x06070a, 0x0c0e14, 0x14161c], fog: 0x1a1a24, fogDensity: 0.009, sun: 0xa8b8e0, sunPos: [0, 30, 0],
+			sunPower: 2.4, hemi: [0x9aa6c8, 0x4a3e34, 1.8], accent: 0xff8a3a, floor: 'concrete', wall: 'concrete', crate: 'concrete', env: 0.8, scenery: 'cave',
+			floorTint: 0x4a4038, tints: { crate: 0x5a5148, barrier: 0x6a5a44, pillar: 0x6a6258, step: 0x5a5148, platform: 0x4a4440, wall: 0x3a342e } },
+		// 큰 괴물이 돌아다닐 넓은 중앙 + 바위 기둥과 낮은 바위
+		half: [B(-13, -10, 5, 1.5, 4, 0, 'crate'), B(13, -10, 5, 1.5, 4, 0, 'crate'), B(-7, -17, 2.6, 6, 2.6, 0, 'pillar'), B(7, -17, 2.6, 6, 2.6, 0, 'pillar'),
+			B(-17, -16, 4, 2.4, 4, 0, 'crate'), B(17, -16, 4, 2.4, 4, 0, 'crate'), B(0, -19, 6, 1.1, 1.5, 0, 'barrier')],
+		center: [B(-9, 0, 2.6, 6, 2.6, 0, 'pillar'), B(9, 0, 2.6, 6, 2.6, 0, 'pillar')],
+	},
 	vault: {
 		name: 'NEON VAULT', theme: { sky: [0x05030c, 0x1a0b33, 0x3a1466], fog: 0x1a0c33, fogDensity: 0.012, sun: 0xb8a0ff, sunPos: [0, 26, 8],
 			sunPower: 1.9, hemi: [0x8a6cff, 0x1a1030, 1.3], accent: 0xc050ff, floor: 'tile', wall: 'metal', crate: 'metal', env: 1.0 },
@@ -87,7 +97,7 @@ const DEFS = {
 
 export const MAP_IDS = Object.keys(DEFS);
 export const SNOW_MAP_IDS = ['sled', 'ski']; // 눈싸움 모드 전용 맵
-export const STORY_MAP_IDS = ['mountain']; // 스토리 전용 맵
+export const STORY_MAP_IDS = ['mountain', 'cave']; // 스토리 전용 맵
 export const QUICK_MAP_IDS = MAP_IDS.filter(id => !SNOW_MAP_IDS.includes(id) && !STORY_MAP_IDS.includes(id)); // 일반 대전(퀵매치·랭크·친선)에서 쓰는 맵
 
 function assemble(id, name, theme, props, spawns, extra = {}, dim = { hx: HX, hz: HZ }) {

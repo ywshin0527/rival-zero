@@ -34,6 +34,23 @@ function addMountains(group, map) {
 	}
 }
 
+// 동굴: 바위 천장 + 종유석 + 벽 쪽 횃불(주황 점광원). 난수 고정.
+function addCave(group, map, t) {
+	let seed = 13; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+	const rock = new THREE.MeshStandardMaterial({ color: 0x3a342e, roughness: 1, flatShading: true });
+	const roof = new THREE.Mesh(new THREE.BoxGeometry(map.hx * 2 + 4, 1, map.hz * 2 + 4), rock); roof.position.set(0, 12.5, 0); group.add(roof);
+	for (let i = 0; i < 46; i++) {
+		const h = 1.5 + rnd() * 3.5, c = new THREE.Mesh(new THREE.ConeGeometry(0.3 + rnd() * 0.6, h, 6), rock);
+		c.position.set((rnd() - 0.5) * map.hx * 2, 12 - h / 2, (rnd() - 0.5) * map.hz * 2); c.rotation.x = Math.PI; group.add(c);
+	}
+	const flame = emissive(0xffa040, 2.2);
+	for (const [x, z] of [[-map.hx + 1.2, -14], [-map.hx + 1.2, 14], [map.hx - 1.2, -14], [map.hx - 1.2, 14], [0, -map.hz + 1.2], [0, map.hz - 1.2]]) {
+		const torch = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.06, 0.9, 6), new THREE.MeshStandardMaterial({ color: 0x4a3220, roughness: 1 })); torch.position.set(x, 2.2, z); group.add(torch);
+		const f = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), flame); f.position.set(x, 2.85, z); f.scale.y = 1.5; group.add(f);
+		const l = new THREE.PointLight(0xff9040, 28, 20, 1.8); l.position.set(x, 3.0, z); group.add(l);
+	}
+}
+
 export function buildArena(scene, map) {
 	const t = map.theme;
 	const group = new THREE.Group();
@@ -95,6 +112,7 @@ export function buildArena(scene, map) {
 	}
 
 	if (t.scenery === 'mountain') addMountains(group, map);
+	if (t.scenery === 'cave') addCave(group, map, t);
 
 	// 떠다니는 먼지 입자
 	const n = 260, pos = new Float32Array(n * 3);

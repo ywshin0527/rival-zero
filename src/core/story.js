@@ -5,6 +5,7 @@ export const CAST = {
 	나: { id: 'me', tag: '주인공' },
 	친구: { id: 'friend', tag: '단짝 친구' },
 	보안요원: { id: 'guard', tag: '산 입구 보안요원' },
+	괴물: { id: 'monster', tag: '동굴의 중간보스' },
 };
 export const NARRATOR_NAMES = ['SYSTEM', '내레이션'];
 
@@ -53,9 +54,26 @@ export const CHAPTERS = [
 			{ who: '친구', text: "꼭대기… 저 산 위래!" },
 			{ who: '나', text: "아빠, 조금만 기다려 주세요. 제가 갈게요." },
 		] },
+	{ id: 'c3', title: '동굴 안', sub: '동굴의 괴물', color: 0xff9a4a,
+		scene: { mapId: 'cave', mood: 'night', cast: ['친구', '괴물'] },
+		intro: [
+			{ who: '내레이션', text: "산길을 오르다 동굴을 발견했다. 우리는 한숨 자려고 누웠다." },
+			{ who: '내레이션', text: "그때 뒤에서 소리가 들렸다. 나는 친구가 과자를 먹고 있는 줄 알았다." },
+			{ who: '친구', text: "…나 아니야. 나 지금 아무것도 안 먹고 있는데?" },
+			{ who: '내레이션', text: "뒤를 돌아보니, 거대한 괴물이 우리를 내려다보고 있었다." },
+			{ who: '나', text: "도, 도망… 아니, 싸워야 해! 총을 들어!" },
+		],
+		fight: { mapId: 'cave', equip: 'vx7', toWin: 2, botToWin: 2, label: '괴물', counter: true, versus: '중간보스',
+			foe: { name: '괴물', cast: 'monster', weapon: 'smash', difficulty: 3, hp: 800, scale: 2.3, color: 0x5a4a48 } },
+		outro: [
+			{ who: '내레이션', text: "괴물은 우리 총에도 좀처럼 끄떡하지 않았다. 피가 우리보다 훨씬 많았고, 무기는 없지만 몸 자체가 엄청나게 컸다." },
+			{ who: '친구', text: "멈추지 마! 계속 쏴!!!" },
+			{ who: '내레이션', text: "총알이 쏟아지자, 마침내 괴물이 쿵 소리를 내며 쓰러졌다." },
+			{ who: '나', text: "…해냈어. 아빠, 조금만 더 기다려요." },
+		] },
 ];
 // 아직 열리지 않은 챕터 (제목은 이야기가 정해지면 채운다)
-export const COMING_CHAPTERS = 5;
+export const COMING_CHAPTERS = 4;
 export const TOTAL_CHAPTERS = CHAPTERS.length + COMING_CHAPTERS;
 
 // ---- 컷신 연출 (순수 함수: 테스트 대상) ----

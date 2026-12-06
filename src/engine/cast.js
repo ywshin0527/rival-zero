@@ -5,6 +5,7 @@ import * as THREE from 'three';
 const ROLES = {
 	me: { skin: 0xd9ad88, hair: 0x15110e, hairStyle: 'short', top: 0x4a5560, topAccent: 0xe8ecef, pants: 0x1f232b, shoes: 0xe4e4e4, iris: 0x3a2a1c, kind: 'jacket' },
 	friend: { skin: 0xe8c3a0, hair: 0x4a3020, hairStyle: 'swoop', top: 0x2f5fa8, topAccent: 0x1c3a6e, pants: 0x3a3f4a, shoes: 0x2a2a2e, iris: 0x4a6a8a, kind: 'hoodie' },
+	monster: { skin: 0x5a4a48, hair: 0x120c0c, hairStyle: 'cap', top: 0x3a2c2c, topAccent: 0x241a1a, pants: 0x2a2020, shoes: 0x1a1212, iris: 0xaa2010, kind: 'jacket', vest: false },
 	guard: { skin: 0xc9a384, hair: 0x101010, hairStyle: 'cap', top: 0x1a1d22, topAccent: 0x3a3f48, pants: 0x16181c, shoes: 0x0c0c0e, iris: 0x2a1c14, kind: 'tactical', vest: true },
 };
 
@@ -104,4 +105,20 @@ export function createPerson(roleId, opts = {}) {
 	else { armR.rotation.z = -0.06; armL.rotation.z = 0.06; armR.userData.fore.rotation.x = -0.12; armL.userData.fore.rotation.x = -0.12; }
 	root.userData = { legL, legR, armL, armR, torso, head, phase: 0, dead: 0, hold };
 	return root;
+}
+
+// 스토리 괴물: 사람 모델을 키우고 피부를 어둡게, 뿔·빛나는 눈·큰 손톱을 붙인다. scale 은 키 배율.
+export function createMonster(opts = {}) {
+	const k = opts.scale ?? 2.3, m = createPerson('monster', { hold: null });
+	const mat = (c, e = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, emissive: e, emissiveIntensity: e ? 2.2 : 0 });
+	const head = m.userData.head;
+	for (const sx of [-1, 1]) {
+		const horn = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.26, 8), mat(0xe8dcc0)); horn.position.set(sx * 0.09, 0.14, 0.0); horn.rotation.z = -sx * 0.5; horn.castShadow = true; head.add(horn);
+		const eye = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), mat(0xff2a10, 0xff2a10)); eye.position.set(sx * 0.045, 0.02, 0.1); head.add(eye);
+	}
+	for (const arm of [m.userData.armL, m.userData.armR]) {
+		for (let i = -1; i <= 1; i++) { const claw = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.1, 6), mat(0xe8dcc0)); claw.position.set(i * 0.025, -0.38, 0.02); claw.rotation.x = Math.PI; arm.userData.fore.add(claw); }
+	}
+	m.scale.setScalar(k); m.userData.monster = true;
+	return m;
 }
