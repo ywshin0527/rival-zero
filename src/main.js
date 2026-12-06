@@ -7,7 +7,7 @@ import { Game } from './game/game.js';
 import { createUi } from './game/ui.js';
 import { CHAPTERS } from './core/story.js';
 import { SNOW } from './core/snow.js';
-import { loadSave, writeSave, applyResult, defaultSave, loadoutList, rollDaily, openSecretCase } from './core/progress.js';
+import { loadSave, writeSave, applyResult, clearChapter, defaultSave, loadoutList, rollDaily, openSecretCase } from './core/progress.js';
 import { unseenPatches, latestPatch, nextPatchAt } from './core/patchnotes.js';
 import { rankFor, isPlacing, rankLabel } from './core/rules.js';
 import { claimEvents } from './core/events.js';
@@ -104,6 +104,7 @@ const ui = createUi({
 	cineShot: id => game.cineShot(id),
 	cineAct: a => game.cineAct(a),
 	cineEnd: mapId => game.menuScene(mapId),
+	clearChapter: i => { save = clearChapter(save, i); persist(); },
 });
 
 function startMatch(cfg) {
