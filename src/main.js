@@ -5,7 +5,7 @@ import { Input } from './game/input.js';
 import { createHud } from './game/hud.js';
 import { Game } from './game/game.js';
 import { createUi } from './game/ui.js';
-import { CHAPTERS, WINTER_CHAPTERS, ENDING } from './core/story.js';
+import { CHAPTERS, ENDING } from './core/story.js';
 import { SNOW } from './core/snow.js';
 import { loadSave, writeSave, applyResult, defaultSave, loadoutList, rollDaily, openSecretCase } from './core/progress.js';
 import { unseenPatches, latestPatch, nextPatchAt } from './core/patchnotes.js';
@@ -82,7 +82,6 @@ const ui = createUi({
 	save: () => save,
 	setSave: (s, quiet) => { save = s; persist(); applySettings(); if (game.cfg) game.cfg.weaponSkins = save.weaponSkins; },
 	markIntro: () => { save.seenIntro = true; persist(); },
-	markWinterIntro: () => { save.seenWinterIntro = true; persist(); },
 	resetSave: () => { save = defaultSave(); persist(); applySettings(); },
 	startMatch,
 	toLobby: () => toMenu(),
@@ -135,13 +134,10 @@ game.onMatchEnd = (r) => {
 	input.enabled = false;
 	const before = save.chapter;
 	r.rankBefore = rankFor(save.rp).name; r.placedBefore = isPlacing(save.rankedPlayed);
-	const wi = r.winterChapterIndex, wClear = r.won && wi !== undefined && wi === (save.winterChapter ?? 0); // 겨울 스토리 첫 클리어: 티켓 보너스
-	if (wClear) { r.tickets = (r.tickets ?? 0) + SNOW.storyTickets[wi]; r.winterAdvance = true; }
 	save = applyResult(save, r); persist();
 	game.menuScene('vault');
 	const cleared = r.won && r.chapterIndex !== undefined && r.chapterIndex === before;
 	const finish = () => ui.result(r, cleared && save.chapter < CHAPTERS.length);
-	if (wClear) { const c = WINTER_CHAPTERS[wi]; ui.playCine(c.outro, { mapId: c.map, rivalColor: c.color }, finish); return; }
 	if (cleared) {
 		const c = CHAPTERS[r.chapterIndex], scene = { mapId: c.map, rivalColor: c.color };
 		const last = r.chapterIndex === CHAPTERS.length - 1;

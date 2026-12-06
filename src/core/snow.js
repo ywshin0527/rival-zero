@@ -10,8 +10,6 @@ export const SNOW = {
 	dupRefund: 2,        // 이미 가진 스킨이 나오면 돌려받는 티켓 (모든 스킨을 모은 뒤에만 중복이 나온다)
 	botDifficulty: 3,    // 눈싸움 봇 난이도(1~8)
 	botHp: 200,
-	storyTickets: [2, 3, 5], // 겨울 스토리 챕터를 처음 깰 때 받는 티켓
-	storyEndsAt: '2027-01-03T23:59:59+09:00', // 겨울 스토리는 이 시각까지만 열려 있다 (이벤트 기간)
 };
 export const SNOW_MAPS = [
 	{ id: 'sled', name: '썰매장', desc: '가운데 언덕과 눈벽 요새, 소나무 숲' },
@@ -22,8 +20,6 @@ export const SNOW_MAPS = [
 export const winterOpenAt = () => Date.parse(UPCOMING.find(u => u.id === 'winter-2026').at);
 export const snowOpen = (nowMs = Date.now(), force = false) => force || nowMs >= winterOpenAt();
 
-// 겨울 스토리: 오픈 이후 ~ storyEndsAt 사이에만 (개발용 force)
-export const winterStoryOpen = (nowMs = Date.now(), force = false) => force || (nowMs >= winterOpenAt() && nowMs <= Date.parse(SNOW.storyEndsAt));
 export const snowReward = won => ({ coins: won ? SNOW.winCoins : SNOW.loseCoins, tickets: won ? SNOW.winTickets : 0, rp: 0 });
 
 // 스킨 상자: 상자 전용 스킨 중 아직 없는 것에서 가중치로 뽑는다. rand ∈ [0,1)

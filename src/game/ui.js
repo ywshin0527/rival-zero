@@ -1,10 +1,10 @@
 import { WEAPONS, WEAPON_ORDER, botWeaponIds, SKINS, SKIN_ORDER, CATEGORIES, CATEGORY_LABEL, weaponsOf } from '../core/weapons.js';
 import { QUICK_MAP_IDS as MAP_IDS, SNOW_MAP_IDS, buildMap } from '../core/maps.js';
-import { CHAPTERS, WINTER_CHAPTERS, WINTER_PROLOGUE, PROLOGUE, ENDING, planShots, lineDuration } from '../core/story.js';
+import { CHAPTERS, PROLOGUE, ENDING, planShots, lineDuration } from '../core/story.js';
 import { KEY_ACTIONS, bindKey, codeLabel } from '../core/keys.js';
 import { visiblePatches } from '../core/patchnotes.js';
 import { rankFor, rankedBotDifficulty, isPlacing, rankLabel, placementLeft } from '../core/rules.js';
-import { SNOW, SNOW_MAPS, snowOpen, winterStoryOpen, winterOpenAt, boxSkins } from '../core/snow.js';
+import { SNOW, SNOW_MAPS, snowOpen, winterOpenAt, boxSkins } from '../core/snow.js';
 import { countdownParts, countdownText } from '../core/events.js';
 import { buySkin, openSkinBox, openBackpackCase, buyWeapon, equipSkin, equipWeapon, isUnlocked, dailyStatus } from '../core/progress.js';
 import { SIGHT_SHAPES, SIGHT_COLORS, SIGHT_FRAMES, DEFAULT_SIGHT, sanitizeSight, CROSS_COLORS, DEFAULT_CROSS, sanitizeCross } from '../core/sights.js';
@@ -26,7 +26,7 @@ export function createUi(api) {
 	const show = name => {
 		if (name === 'menu') { api.toLobby(); return; }
 		api.lobbyFocus?.(false);
-		screens.forEach(s => s.classList.toggle('hidden', s.id !== 's-' + name)); if (name === 'story') renderStory(); if (name === 'armory') renderArmory(); if (name === 'quick') renderQuick(); if (name === 'online') { stp = 'on'; renderOnline(); } if (name === 'modes') { renderModes(); renderModesStory(); } if (name === 'wstory') renderWStory(); if (name === 'pack') renderPack(); if (name === 'snow') { stp = 'sn'; renderSnow(); } if (name === 'account') renderAccount(); if (name === 'settings') renderSettings(); };
+		screens.forEach(s => s.classList.toggle('hidden', s.id !== 's-' + name)); if (name === 'story') renderStory(); if (name === 'armory') renderArmory(); if (name === 'quick') renderQuick(); if (name === 'online') { stp = 'on'; renderOnline(); } if (name === 'modes') renderModes(); if (name === 'pack') renderPack(); if (name === 'snow') { stp = 'sn'; renderSnow(); } if (name === 'account') renderAccount(); if (name === 'settings') renderSettings(); };
 	const hideAll = () => screens.forEach(s => s.classList.add('hidden'));
 
 	// 로비 오버레이: 랭크·코인·일일 임무
@@ -191,30 +191,6 @@ export function createUi(api) {
 		const open = snowOpen(Date.now(), FORCE_WINTER), b = $('m-snow');
 		b.classList.toggle('locked', !open);
 		$('m-snow-d').textContent = open ? '눈덩이로 맞혀 쓰러트리고 빨간 티켓을 모아요' : '오픈까지 ' + countdownText(countdownParts(winterOpenAt(), Date.now()));
-	}
-	// 겨울 스토리 (이벤트 기간 한정): 눈덩이 결투 3챕터. 처음 깰 때마다 티켓
-	function renderModesStory() {
-		const open = winterStoryOpen(Date.now(), FORCE_WINTER), b = $('m-wstory');
-		b.classList.toggle('locked', !open);
-		$('m-wstory-d').textContent = open ? '눈 덮인 서킷의 마지막 비밀 — 이벤트 기간에만' : (Date.now() < winterOpenAt() ? '오픈까지 ' + countdownText(countdownParts(winterOpenAt(), Date.now())) : '이벤트가 끝났어요');
-	}
-	$('m-wstory').onclick = () => { if (!winterStoryOpen(Date.now(), FORCE_WINTER)) { sfx.play('empty'); renderModes(); return; } sfx.play('click'); show('wstory'); };
-	function renderWStory() {
-		const s = api.save(), box = $('wchapters'), cur = s.winterChapter ?? 0; box.innerHTML = '';
-		WINTER_CHAPTERS.forEach((c, i) => {
-			const locked = i > cur, done = i < cur;
-			const b = document.createElement('button'); b.className = 'card' + (locked ? ' locked' : '') + (done ? ' done' : '');
-			b.innerHTML = `<small>WINTER ${i + 1}</small><b>${c.title}</b><small>vs ${c.rival} · ${MAP_NAMES[c.map]}</small><div class="sw" style="background:${hex(c.color)}"></div><span class="tag">${locked ? 'LOCKED' : done ? 'CLEARED' : 'PLAY'} · 🎟+${SNOW.storyTickets[i]}</span>`;
-			if (!locked) b.onclick = () => startWinterChapter(i);
-			box.appendChild(b);
-		});
-		$('w-note').textContent = `처음 클리어할 때마다 빨간 티켓을 받아요 (${SNOW.storyTickets.join(' / ')}장). 이벤트 기간에만 즐길 수 있어요.`;
-	}
-	function startWinterChapter(i) {
-		const c = WINTER_CHAPTERS[i];
-		const go = () => api.startMatch({ mapId: c.map, mode: 'snow', winterChapterIndex: i, bot: { name: c.rival, weapon: 'snowball', difficulty: c.difficulty, hp: c.hp, color: c.color } });
-		const intro = () => playCine(c.intro, { mapId: c.map, rivalColor: c.color }, go);
-		if (i === 0 && !api.save().seenWinterIntro) { api.markWinterIntro(); playCine(WINTER_PROLOGUE, { mapId: 'sled' }, intro); } else intro();
 	}
 	$('m-snow').onclick = () => { if (!snowOpen(Date.now(), FORCE_WINTER)) { sfx.play('empty'); renderModes(); return; } sfx.play('click'); show('snow'); };
 	function renderSnow() {
@@ -409,5 +385,5 @@ export function createUi(api) {
 		t.onclick = () => t.remove(); document.body.appendChild(t); sfx.play('go'); setTimeout(() => t.remove(), 9000);
 	}
 
-	return { secretReveal, startWinterChapter, show, hideAll, patchNotes, eventToast, renderLobby, playCine, result, startChapter, ENDING, quick };
+	return { secretReveal, show, hideAll, patchNotes, eventToast, renderLobby, playCine, result, startChapter, ENDING, quick };
 }
