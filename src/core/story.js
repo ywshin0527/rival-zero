@@ -25,7 +25,9 @@ export const CHAPTERS = [
 			refused: [{ who: '친구', text: "에이, 그러지 말고~ 한 번만! 진짜 딱 세 판만 하자!" }],
 			accepted: [{ who: '나', text: "좋아, 해 보자!" }, { who: '친구', text: "그래야지! 봐주기 없기다!" }] },
 		fight: { mapId: 'foundry', equip: 'katana', only: 'katana', rule: '오늘은 카타나만 사용한다', toWin: 3, botToWin: 3, label: '친구',
-			foe: { name: '친구', cast: 'friend', weapon: 'katana', difficulty: 2, hp: 200, color: 0x5a8fd8 } },
+			// 라운드마다 점점 어려워진다: 1판은 아주 쉽고(느리게 베고 약함), 5판째는 챕터 본래 난이도. meleeCd = 베기 간격 배수
+			foe: { name: '친구', cast: 'friend', weapon: 'katana', difficulty: 2, hp: 200, color: 0x5a8fd8,
+				ramp: [{ difficulty: 1, meleeCd: 3.4 }, { difficulty: 1.3, meleeCd: 2.8 }, { difficulty: 1.7, meleeCd: 2.3 }, { difficulty: 2.1, meleeCd: 1.9 }, { difficulty: 2.5, meleeCd: 1.7 }] } },
 		outro: [
 			{ who: '친구', text: "큭… 많이 늘었네." },
 			{ who: '나', text: "아빠가 가르쳐 준 대로 했을 뿐이야." },

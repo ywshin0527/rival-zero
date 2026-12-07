@@ -291,6 +291,7 @@ export class Game {
 			if (this.map.solids.terrain && c?.post?.y === undefined) b.pos.y = gy(b.pos.x, b.pos.z);
 		};
 		place(this.bot, bs, this.cfg.bot); this.hideTele();
+		const ramp = this.cfg.bot.ramp; if (ramp) this.bot.setLevel(ramp[Math.min(this.round - 1, ramp.length - 1)]); // 라운드가 갈수록 어려워진다
 		for (const q of this.squad) place(q.bot, bs, q.cfg);
 		if (this.ally) { this.ally.bot.reset({ x: ps.x + 2, z: ps.z + (ps.z < 0 ? 2 : -2) }, 1); this.ally.bot.hp = this.ally.bot.maxHp; this.ally.bot.pos.y = gy(this.ally.bot.pos.x, this.ally.bot.pos.z); }
 		this.viewmodel.cancelReload(); this.clearThrown(); this.fx.clear();

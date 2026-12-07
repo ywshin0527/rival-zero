@@ -9,7 +9,7 @@ const wrap = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a
 
 export class Bot {
 	constructor(cfg) {
-		this.cfg = cfg; this.weapon = WEAPONS[cfg.weapon]; this.p = botProfile(cfg.difficulty);
+		this.cfg = cfg; this.weapon = WEAPONS[cfg.weapon]; this.p = botProfile(cfg.difficulty); this.meleeCd = cfg.meleeCd ?? 1.7;
 		this.pos = { x: 0, y: 0, z: 0 }; this.vel = { x: 0, y: 0, z: 0 };
 		this.height = BODY.height; this.onGround = true;
 		this.yaw = 0; this.pitch = 0; this.maxHp = cfg.hp ?? RULES.maxHealth; this.hp = this.maxHp; this.alive = true; this.swapT = 0;
@@ -24,6 +24,9 @@ export class Bot {
 		this.seeT = 0; this.lastKnown = null; this.strafeDir = Math.random() < 0.5 ? -1 : 1; this.strafeT = 1; this.goal = null; this.stuckT = 0; this.lastPos = { x: spawn.x, z: spawn.z };
 		this.jumpCd = 0; this.dodgeT = 0; this.stunT = 0; this.windupT = 0;
 	}
+
+	// 라운드마다 난이도 조정(스토리 foe.ramp): { difficulty, meleeCd }
+	setLevel(l) { if (l.difficulty !== undefined) this.p = botProfile(l.difficulty); if (l.meleeCd !== undefined) this.meleeCd = l.meleeCd; }
 
 	hear(pos) { if (this.alive) this.lastKnown = { x: pos.x, z: pos.z }; }
 
@@ -104,7 +107,7 @@ export class Bot {
 			if (!canAct || !sees || this.seeT < this.p.reaction) return null;
 			const reach = this.weapon.melee.reach * 0.75, d = Math.hypot(target.pos.x - this.pos.x, target.pos.z - this.pos.z);
 			if (d > reach || this.fireCd > 0) return null;
-			this.fireCd = this.weapon.interval * 1.7;
+			this.fireCd = this.weapon.interval * this.meleeCd; // 근접 봇 공격 간격(클수록 느리다)
 			return { melee: true, reach, dmg: Math.round(this.weapon.damage * this.p.dmgMult), weapon: this.weapon };
 		}
 		if (this.reloadT > 0) { this.reloadT -= dt; if (this.reloadT <= 0) this.ammo = this.weapon.mag; return null; }

@@ -106,6 +106,7 @@ test('스토리 데이터 참조 검증', () => {
 	}
 	assert.equal(CHAPTERS[0].fight.toWin, 3); assert.equal(CHAPTERS[0].fight.botToWin, 3); assert.ok(CHAPTERS[0].choice);
 	assert.equal(CHAPTERS[0].fight.only, 'katana'); // 챕터 1은 카타나만
+	const ramp = CHAPTERS[0].fight.foe.ramp; assert.ok(ramp.length >= 5 && ramp.every((r, i) => i === 0 || (r.difficulty > ramp[i - 1].difficulty && r.meleeCd < ramp[i - 1].meleeCd))); // 라운드마다 점점 어려워진다
 	const f2 = CHAPTERS[1].fight; assert.equal(f2.squad.length + 1, 5); assert.ok(f2.counter && f2.ally); // 보안요원 5명 동시
 	assert.ok(f2.squad.some(q => q.high && q.stationary && q.post.off > 5)); // 산비탈 위 사수(길 안쪽 = 더 높은 곳)
 	const f3 = CHAPTERS[2].fight; assert.ok(f3.dash && f3.ally && f3.foe.stationary && f3.foe.slam.windup > 1); // 대시·동료·제자리 내려치기
@@ -511,4 +512,11 @@ test('산: 총알·시야는 언덕 지형에 막힌다', () => {
 	assert.equal(losM({ x: a.x, y: a.y + 1.6, z: a.z }, { x: b.x, y: b.y + 1.6, z: b.z }, map.solids), false); // 산을 사이에 둔 두 점
 	const c = trailSpot(0.052, 0); assert.equal(losM({ x: a.x, y: a.y + 1.6, z: a.z }, { x: c.x, y: c.y + 1.6, z: c.z }, map.solids), true);
 	assert.ok(rayBoxesM({ x: a.x, y: a.y + 1.6, z: a.z }, { x: 0, y: -1, z: 0 }, map.solids, 50) > 1.5); // 바로 아래 지면
+});
+
+test('봇 난이도: 소수 난이도는 이웃 단계 사이를 보간', async () => {
+	const { botProfile } = await import('../src/core/rules.js');
+	const a = botProfile(1), b = botProfile(1.5), c = botProfile(2);
+	assert.ok(b.reaction < a.reaction && b.reaction > c.reaction && b.aimError < a.aimError && b.aimError > c.aimError);
+	assert.deepEqual(botProfile(2), botProfile(2.0));
 });
