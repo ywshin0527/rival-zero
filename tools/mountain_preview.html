@@ -17,22 +17,39 @@ scene.add(new THREE.HemisphereLight(0xdfeaf6, 0x4a5a40, 1.5));
 const sun = new THREE.DirectionalLight(0xffe2b8, 2.6); sun.position.set(-120, 200, 140); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -190, right: 190, top: 190, bottom: -190, near: 1, far: 700 }); scene.add(sun);
 
-// 지형
-const SEG = 320, SIZE = 1000;
+// 땅 질감: 흙 알갱이·자갈·잔금·마른 풀 조각을 그린 타일 텍스처(절차적). 산길에만 입힌다.
+function dirtTexture() {
+	const S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d'); let sd = 3; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+	g.fillStyle = '#8d6c47'; g.fillRect(0, 0, S, S);
+	const wrap = (fn) => { for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) fn(ox, oy); };
+	for (let i = 0; i < 160; i++) { const x = r() * S, y = r() * S, rad = 30 + r() * 90, l = r() < 0.5; wrap((ox, oy) => { const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, rad); gr.addColorStop(0, l ? 'rgba(190,150,100,0.20)' : 'rgba(60,40,24,0.22)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x + ox - rad, y + oy - rad, rad * 2, rad * 2); }); }
+	const id = g.getImageData(0, 0, S, S), d = id.data; for (let i = 0; i < d.length; i += 4) { const n = (r() - 0.5) * 38; d[i] += n; d[i + 1] += n * 0.9; d[i + 2] += n * 0.75; } g.putImageData(id, 0, 0);
+	for (let i = 0; i < 420; i++) { const x = r() * S, y = r() * S, w = 2 + r() * 7, h = w * (0.6 + r() * 0.4), a = r() * 3.14, l = 0.35 + r() * 0.35; wrap((ox, oy) => { g.save(); g.translate(x + ox, y + oy); g.rotate(a); g.fillStyle = 'rgba(30,20,12,0.45)'; g.beginPath(); g.ellipse(1.5, 2, w, h, 0, 0, 6.3); g.fill(); g.fillStyle = `hsl(${28 + r() * 14},${8 + r() * 14}%,${Math.floor(30 + l * 40)}%)`; g.beginPath(); g.ellipse(0, 0, w, h, 0, 0, 6.3); g.fill(); g.restore(); }); }
+	g.strokeStyle = 'rgba(40,26,16,0.5)'; g.lineWidth = 1.2; for (let i = 0; i < 26; i++) { let x = r() * S, y = r() * S; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 7; k++) { x += (r() - 0.5) * 26; y += (r() - 0.5) * 26; g.lineTo(x, y); } g.stroke(); }
+	g.strokeStyle = 'rgba(170,140,70,0.55)'; g.lineWidth = 1.4; for (let i = 0; i < 90; i++) { const x = r() * S, y = r() * S, a = r() * 6.3, l = 6 + r() * 10; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+	const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+const SEG = 520, SIZE = 760;
 const geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG); geo.rotateX(-Math.PI / 2);
-const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color();
+const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), trailA = new Float32Array(pos.count), c = new THREE.Color();
 const grass = new THREE.Color(0x5e7d3e), grass2 = new THREE.Color(0x7a8a4a), rock = new THREE.Color(0x7a746a), snow = new THREE.Color(0xf2f6fa), dirt = new THREE.Color(0xa88a5e);
 for (let i = 0; i < pos.count; i++) {
 	const x = pos.getX(i), z = pos.getZ(i), y = terrainHeight(x, z); pos.setY(i, y);
 	const d = nearestTrail(x, z).d, hn = y / MOUNTAIN.peak;
 	c.copy(grass).lerp(grass2, Math.min(1, hn * 2)); c.lerp(rock, Math.min(1, Math.max(0, (hn - 0.35) / 0.35)));
 	c.lerp(snow, Math.min(1, Math.max(0, (hn - 0.82) / 0.14)));
-	const tw = 1 - Math.min(1, Math.max(0, (d - MOUNTAIN.trailWidth / 2 + 0.6) / 1.6)); c.lerp(dirt, tw);
-	c.offsetHSL(0, 0, (Math.sin(x * 0.9) * Math.cos(z * 0.8)) * 0.015);
+	const tw = 1 - Math.min(1, Math.max(0, (d - MOUNTAIN.trailWidth / 2 + 0.6) / 1.6)); c.lerp(dirt, tw); trailA[i] = tw;
+	c.offsetHSL(0, 0, (Math.sin(x * 0.9) * Math.cos(z * 0.8)) * 0.015 + Math.sin(x * 0.21 + z * 0.33) * 0.03);
 	col.set([c.r, c.g, c.b], i * 3);
 }
-geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
-const terrain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }));
+geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('aTrail', new THREE.BufferAttribute(trailA, 1)); geo.computeVertexNormals();
+const dirtTex = dirtTexture(), terrMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true });
+terrMat.onBeforeCompile = sh => {
+	sh.uniforms.dirtTex = { value: dirtTex };
+	sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTrail; varying float vTrail; varying vec2 vWXZ;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTrail = aTrail; vWXZ = position.xz;');
+	sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D dirtTex; varying float vTrail; varying vec2 vWXZ;').replace('#include <color_fragment>', '#include <color_fragment>\n{ vec3 dt = texture2D(dirtTex, vWXZ * 0.16).rgb * 0.62 + texture2D(dirtTex, vWXZ * 0.031 + 0.37).rgb * 0.38; diffuseColor.rgb = mix(diffuseColor.rgb, dt * 1.05, clamp(vTrail * 1.15, 0.0, 1.0)); }');
+};
+const terrain = new THREE.Mesh(geo, terrMat);
 terrain.receiveShadow = true; terrain.castShadow = true; scene.add(terrain);
 
 // 소나무 숲 1400그루: 가까우면 사실적 모델, 멀면 단순 모델(LOD). 산길 시점에서는 카메라 기준으로 나눈다.
@@ -41,33 +58,38 @@ const trees = makeTrees(1400, r => {
 	const a = r() * 6.283, rr = 14 + r() * (MOUNTAIN.baseR + 40), x = Math.cos(a) * rr, z = Math.sin(a) * rr, y = terrainHeight(x, z);
 	if (y > 68 || nearestTrail(x, z).d < MOUNTAIN.trailWidth / 2 + 2.5) return null; return { x, y, z };
 });
+const brd = makeTrees(700, r => {
+	const a = r() * 6.283, rr = 14 + r() * (MOUNTAIN.baseR + 30), x = Math.cos(a) * rr, z = Math.sin(a) * rr, y = terrainHeight(x, z);
+	if (y > 58 || nearestTrail(x, z).d < MOUNTAIN.trailWidth / 2 + 3) return null; return { x, y, z };
+}, 'broad', 977);
+trees.push(...brd);
 const camPre = view === 'over' ? { x: -190, z: 215 } : view === 'map' ? { x: 0, z: 0 } : null;
 window.__forest = createForest(scene, trees, 80);
 const m4 = new THREE.Matrix4();
 
 // 산길 위·옆: 풀 덤불 + 크기가 다양한 돌(길 가장자리는 많이, 길 위에도 드문드문)
-const tufts = new THREE.InstancedMesh(grassGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }), 5200); let gn = 0;
+const leafMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide });
+const tufts = new THREE.InstancedMesh(grassGeometry(false), leafMat, 6000), dry = new THREE.InstancedMesh(grassGeometry(true), leafMat, 6000); let gn = 0, dn = 0;
 const rockMat = new THREE.MeshStandardMaterial({ color: 0x8a847a, roughness: 1, flatShading: true });
 const rocks = new THREE.InstancedMesh(rockGeometry(1), rockMat, 1500); let rn = 0, tc = new THREE.Color();
-for (let i = 0; i < 1800; i++) {
+const addTuft = (x, z, sc) => {
+	const isDry = rnd() < 0.45, mesh = isDry ? dry : tufts; if ((isDry ? dn : gn) >= 6000) return;
+	m4.compose(new THREE.Vector3(x, terrainHeight(x, z) - 0.03, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rnd() * 6, 0)), new THREE.Vector3(sc, sc * (0.8 + rnd() * 0.6), sc));
+	mesh.setMatrixAt(isDry ? dn++ : gn++, m4);
+};
+for (let i = 0; i < 2600; i++) {
 	const t = rnd(), p = trailPoint(t), p2 = trailPoint(Math.min(1, t + 0.002)), tx = p2.x - p.x, tz = p2.z - p.z, L = Math.hypot(tx, tz) || 1, side = rnd() < 0.5 ? -1 : 1;
 	const nx = -tz / L, nz = tx / L, hw = MOUNTAIN.trailWidth / 2;
-	// 돌: 가장자리 줄 + 길 위 흩어진 돌
-	for (let k = 0; k < 1 && rn < 1500; k++) {
+	if (rn < 1500 && i < 1800) {
 		const onTrail = rnd() < 0.3, off = onTrail ? (rnd() - 0.5) * (hw * 1.7) : hw + (rnd() - 0.2) * 2.2, x = p.x + nx * off * (onTrail ? 1 : side), z = p.z + nz * off * (onTrail ? 1 : side);
 		const big = rnd() < 0.1, sc = big ? 0.9 + rnd() * 1.1 : 0.12 + rnd() * 0.5;
 		m4.compose(new THREE.Vector3(x, terrainHeight(x, z) + sc * 0.25, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd() * 3, rnd() * 6, rnd() * 3)), new THREE.Vector3(sc * (1 + rnd() * 0.5), sc, sc * (1 + rnd() * 0.5))); rocks.setMatrixAt(rn, m4);
 		tc.setHSL(0.09, 0.08 + rnd() * 0.1, 0.32 + rnd() * 0.25); rocks.setColorAt(rn++, tc);
 	}
-	// 풀: 길 가장자리 경계 밖에 덩어리로, 길 위에도 드문드문
-	for (let k = 0; k < 3 && gn < 5200; k++) {
-		const off = rnd() < 0.15 ? (rnd() - 0.5) * hw * 1.6 : hw + 0.3 + rnd() * 3.2, x = p.x + nx * off * side + (rnd() - 0.5) * 0.8, z = p.z + nz * off * side + (rnd() - 0.5) * 0.8, sc = 0.7 + rnd() * 1.1;
-		m4.compose(new THREE.Vector3(x, terrainHeight(x, z) - 0.03, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rnd() * 6, 0)), new THREE.Vector3(sc, sc * (0.8 + rnd() * 0.6), sc)); tufts.setMatrixAt(gn++, m4);
-	}
+	for (let k = 0; k < 5; k++) { const off = rnd() < 0.15 ? (rnd() - 0.5) * hw * 1.6 : hw + 0.3 + rnd() * 4.0; addTuft(p.x + nx * off * side + (rnd() - 0.5) * 0.8, p.z + nz * off * side + (rnd() - 0.5) * 0.8, 0.7 + rnd() * 1.1); }
 }
-// 산길 아닌 비탈에도 풀을 살짝(가까운 곳 느낌)
-for (let i = 0; i < 1200 && gn < 5200; i++) { const t = rnd(), p = trailPoint(t), a = rnd() * 6.28, d = 8 + rnd() * 30, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (nearestTrail(x, z).d < MOUNTAIN.trailWidth / 2 + 0.5) continue; m4.compose(new THREE.Vector3(x, terrainHeight(x, z) - 0.03, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rnd() * 6, 0)), new THREE.Vector3(1, 1, 1).multiplyScalar(0.8 + rnd())); tufts.setMatrixAt(gn++, m4); }
-tufts.count = gn; rocks.count = rn; tufts.receiveShadow = rocks.receiveShadow = true; rocks.castShadow = true; scene.add(tufts, rocks);
+for (let i = 0; i < 3200; i++) { const t = rnd(), p = trailPoint(t), a = rnd() * 6.28, d = 8 + rnd() * 34, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (nearestTrail(x, z).d < MOUNTAIN.trailWidth / 2 + 0.5) continue; addTuft(x, z, 0.8 + rnd()); }
+tufts.count = gn; dry.count = dn; rocks.count = rn; tufts.receiveShadow = dry.receiveShadow = rocks.receiveShadow = true; rocks.castShadow = true; scene.add(tufts, dry, rocks);
 
 // 입구 문(남쪽 시작)
 const wood = new THREE.MeshStandardMaterial({ color: 0x6a4a2e, roughness: 1 });

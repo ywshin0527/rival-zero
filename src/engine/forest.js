@@ -35,40 +35,74 @@ function simplePine() {
 	return mergeGeometries([paint(a, new THREE.Color(0x4a3626), new THREE.Color(0x3a2a1c)).toNonIndexed(), paint(b, new THREE.Color(0x356b34), new THREE.Color(0x1f4224)).toNonIndexed(), paint(c, new THREE.Color(0x3a7438), new THREE.Color(0x24502a)).toNonIndexed()]);
 }
 
+// 활엽수(갈색 단풍): 가까우면 갈라진 가지 + 여러 덩어리 잎, 멀면 둥근 덩어리 2개.
+const LEAF = [0x8a5a2a, 0x9a6a30, 0x6e4a24, 0xa8742e, 0x7c4e26, 0xb08038];
+function blob(r, x, y, z, col, sq = 0.85) {
+	const g = new THREE.IcosahedronGeometry(r, 1), p = g.attributes.position;
+	for (let i = 0; i < p.count; i++) { const px = p.getX(i), py = p.getY(i), pz = p.getZ(i), k = 0.86 + 0.14 * Math.sin(px * 3.1 + pz * 2.3 + x) + 0.1 * Math.cos(py * 4.3 + px * 1.7); p.setXYZ(i, px * k, py * k * sq, pz * k); }
+	g.translate(x, y, z); return paint(g, new THREE.Color(col).multiplyScalar(1.18), new THREE.Color(col).multiplyScalar(0.5), 0.08).toNonIndexed();
+}
+function realisticBroad() {
+	const parts = [], bark = [new THREE.Color(0x5a4230), new THREE.Color(0x2e2018)];
+	const trunk = new THREE.CylinderGeometry(0.26, 0.55, 4.6, 8, 4); trunk.translate(0, 2.3, 0);
+	const tp = trunk.attributes.position; for (let i = 0; i < tp.count; i++) { const a = Math.atan2(tp.getZ(i), tp.getX(i)), r = Math.hypot(tp.getX(i), tp.getZ(i)), w = 1 + Math.sin(a * 4 + tp.getY(i) * 1.6) * 0.14; tp.setX(i, Math.cos(a) * r * w); tp.setZ(i, Math.sin(a) * r * w); }
+	parts.push(paint(trunk, bark[0], bark[1], 0.05).toNonIndexed());
+	const dirs = [[1, 0.2], [-0.8, 0.7], [0.1, -1], [-0.5, -0.8], [0.9, 0.8]];
+	dirs.forEach(([dx, dz], k) => {
+		const len = 3.0 + (k % 3) * 0.5, br = new THREE.CylinderGeometry(0.1, 0.22, len, 6); br.translate(0, len / 2, 0);
+		br.rotateZ(-dx * 0.7); br.rotateX(dz * 0.7); br.translate(0, 3.6 + (k % 2) * 0.5, 0); parts.push(paint(br, bark[0], bark[1], 0.05).toNonIndexed());
+	});
+	const cols = LEAF; let n = 0;
+	for (const [dx, dz] of dirs) { parts.push(blob(1.7 + (n % 3) * 0.3, dx * 2.3, 6.2 + (n % 2) * 0.7, dz * 2.3, cols[n++ % cols.length])); }
+	parts.push(blob(2.2, 0, 7.6, 0, cols[1])); parts.push(blob(1.7, 0.6, 8.6, -0.4, cols[3])); parts.push(blob(1.5, -1.0, 5.4, 0.9, cols[4]));
+	const g = mergeGeometries(parts); g.computeVertexNormals(); return g;
+}
+function simpleBroad() {
+	const t = new THREE.CylinderGeometry(0.3, 0.5, 4.4, 5); t.translate(0, 2.2, 0);
+	const a = new THREE.IcosahedronGeometry(3.4, 0); a.translate(0, 7, 0), b2(a); const b = new THREE.IcosahedronGeometry(2.4, 0); b.translate(1.6, 8.6, 0.8);
+	function b2() {}
+	return mergeGeometries([paint(t, new THREE.Color(0x4a3626), new THREE.Color(0x3a2a1c)).toNonIndexed(), paint(a, new THREE.Color(0xb0782f), new THREE.Color(0x70481f)).toNonIndexed(), paint(b, new THREE.Color(0xb88436), new THREE.Color(0x7c5226)).toNonIndexed()]);
+}
+
 export function createForest(scene, trees, nearDist = 75) {
 	const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true, side: THREE.DoubleSide });
-	const near = new THREE.InstancedMesh(realisticPine(), mat, trees.length), far = new THREE.InstancedMesh(simplePine(), mat, trees.length);
-	near.castShadow = far.castShadow = true; near.frustumCulled = far.frustumCulled = false; scene.add(near, far);
+	const kinds = { pine: { near: realisticPine(), far: simplePine() }, broad: { near: realisticBroad(), far: simpleBroad() } }, set = {};
+	for (const k of Object.keys(kinds)) {
+		const cnt = trees.filter(t => (t.kind || 'pine') === k).length || 1;
+		const near = new THREE.InstancedMesh(kinds[k].near, mat, cnt), far = new THREE.InstancedMesh(kinds[k].far, mat, cnt);
+		near.castShadow = far.castShadow = true; near.frustumCulled = far.frustumCulled = false; scene.add(near, far); set[k] = { near, far };
+	}
 	const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3(), tint = new THREE.Color();
 	const d2 = nearDist * nearDist;
 	function update(cam) {
-		let nn = 0, nf = 0;
+		const cn = { pine: [0, 0], broad: [0, 0] };
 		for (const t of trees) {
+			const k = t.kind || 'pine', mm = set[k], c = cn[k];
 			e.set(t.lx, t.ry, t.lz); q.setFromEuler(e); v.set(t.x, t.y - 0.15, t.z); s.set(t.s, t.s * t.sy, t.s); m.compose(v, q, s);
 			const dx = t.x - cam.x, dz = t.z - cam.z, isNear = dx * dx + dz * dz < d2;
-			tint.setHSL(0.30 + t.hue * 0.05, 0.45, 0.5 + t.hue * 0.18);
-			if (isNear) { near.setMatrixAt(nn, m); near.setColorAt(nn++, tint); } else { far.setMatrixAt(nf, m); far.setColorAt(nf++, tint); }
+			if (k === 'pine') tint.setHSL(0.30 + t.hue * 0.05, 0.45, 0.5 + t.hue * 0.18); else tint.setHSL(0.08 + t.hue * 0.05, 0.35, 0.8 + t.hue * 0.4);
+			if (isNear) { mm.near.setMatrixAt(c[0], m); mm.near.setColorAt(c[0]++, tint); } else { mm.far.setMatrixAt(c[1], m); mm.far.setColorAt(c[1]++, tint); }
 		}
-		near.count = nn; far.count = nf; near.instanceMatrix.needsUpdate = far.instanceMatrix.needsUpdate = true;
-		if (near.instanceColor) near.instanceColor.needsUpdate = true; if (far.instanceColor) far.instanceColor.needsUpdate = true;
-		return { near: nn, far: nf };
+		for (const k of Object.keys(set)) { const { near, far } = set[k]; near.count = cn[k][0]; far.count = cn[k][1]; for (const o of [near, far]) { o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; } }
+		return { near: cn.pine[0] + cn.broad[0], far: cn.pine[1] + cn.broad[1] };
 	}
-	return { update, near, far };
+	return { update, set };
 }
 
-export function makeTrees(count, place) { // place() → {x,y,z} 또는 null
+export function makeTrees(count, place, kind = 'pine', seedVal = null) {
+	let sd = seedVal, r = seedVal === null ? rnd : () => (sd = (sd * 16807) % 2147483647) / 2147483647;
 	const out = [];
-	while (out.length < count) { const p = place(rnd); if (!p) continue; out.push({ ...p, s: 0.75 + rnd() * 0.75, sy: 0.9 + rnd() * 0.35, ry: rnd() * 6.28, lx: (rnd() - 0.5) * 0.08, lz: (rnd() - 0.5) * 0.08, hue: rnd() - 0.5 }); }
+	while (out.length < count) { const p = place(r); if (!p) continue; out.push({ ...p, kind, s: kind === 'broad' ? 0.85 + r() * 0.7 : 0.75 + r() * 0.75, sy: 0.9 + r() * 0.35, ry: r() * 6.28, lx: (r() - 0.5) * 0.08, lz: (r() - 0.5) * 0.08, hue: r() - 0.5 }); }
 	return out;
 }
 
 // 풀 덤불(가는 칼날 여러 장)과 다양한 돌. 둘 다 인스턴스 하나로 그린다.
-export function grassGeometry() {
+export function grassGeometry(dry = false) {
 	const parts = [];
 	for (let i = 0; i < 9; i++) {
 		const a = rnd() * 6.28, h = 0.35 + rnd() * 0.55, w = 0.07 + rnd() * 0.05, lean = 0.12 + rnd() * 0.25, ox = (rnd() - 0.5) * 0.35, oz = (rnd() - 0.5) * 0.35;
 		const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-w, 0, 0, w, 0, 0, lean * 0.5, h, 0]), 3)); g.setIndex([0, 1, 2]);
-		g.rotateY(a); g.translate(ox, 0, oz); parts.push(paint(g, new THREE.Color(0xa9c25a), new THREE.Color(0x3d5a26), 0.1).toNonIndexed());
+		g.rotateY(a); g.translate(ox, 0, oz); parts.push(dry ? paint(g, new THREE.Color(0xd2b068), new THREE.Color(0x7a5430), 0.12) : paint(g, new THREE.Color(0xa9c25a), new THREE.Color(0x3d5a26), 0.1).toNonIndexed());
 	}
 	const g = mergeGeometries(parts); g.computeVertexNormals(); return g;
 }
