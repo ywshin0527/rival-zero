@@ -19,7 +19,7 @@ export class Bot {
 
 	reset(spawn, faceZ) {
 		this.pos.x = spawn.x; this.pos.y = 0; this.pos.z = spawn.z; this.vel.x = this.vel.y = this.vel.z = 0;
-		this.hp = this.maxHp; this.alive = true; this.yaw = faceZ > 0 ? Math.PI : 0; this.pitch = 0;
+		this.hp = this.maxHp; this.alive = true; this.yaw = spawn.yaw ?? (faceZ > 0 ? Math.PI : 0); this.pitch = 0;
 		this.ammo = this.weapon.mag; this.reloadT = 0; this.fireCd = 0.8; this.burst = 0; this.burstPause = 0.5;
 		this.seeT = 0; this.lastKnown = null; this.strafeDir = Math.random() < 0.5 ? -1 : 1; this.strafeT = 1; this.goal = null; this.stuckT = 0; this.lastPos = { x: spawn.x, z: spawn.z };
 		this.jumpCd = 0; this.dodgeT = 0; this.stunT = 0; this.windupT = 0;

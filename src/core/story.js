@@ -45,14 +45,15 @@ export const CHAPTERS = [
 			{ who: '친구', text: "인원은 다섯 명… 우리는 둘이야." },
 			{ who: '나', text: "그래도 아빠를 찾아야 해. 돌격소총을 들어!" },
 		],
-		// 산 앞을 막은 보안요원 5명: 입구 3명(카타나)과 바위 턱 위 사수 2명(돌격소총)이 동시에 싸운다. 친구가 곁에서 같이 싸운다.
+		// 산 입구 산길(core/mountain.js)을 막은 보안요원 5명: 길을 막는 3명(카타나)과 산비탈 위(길보다 높은 곳)에서 쏘는 사수 2명(돌격소총)이 동시에 싸운다.
+		// post { t: 산길 위치 0~1, off: 길 중심에서 산 안쪽(+)·바깥(−) m }. 친구가 곁에서 같이 싸운다.
 		fight: { mapId: 'mountain', equip: 'vx7', toWin: 1, botToWin: 2, label: '보안요원', counter: true, versus: '2 : 5', ally: true, playerSpawn: 'south', rule: '산을 막은 보안요원 5명을 쓰러트려라',
-			foe: { name: '보안요원', cast: 'guard', weapon: 'katana', difficulty: 2, hp: 200, color: 0x2a2f38, post: { x: -5, z: 0 } },
+			foe: { name: '보안요원', cast: 'guard', weapon: 'katana', difficulty: 2, hp: 200, color: 0x2a2f38, post: { t: 0.05, off: -2 } },
 			squad: [
-				{ name: '보안요원', cast: 'guard', weapon: 'katana', difficulty: 2, hp: 200, post: { x: 0, z: -2 } },
-				{ name: '보안요원', cast: 'guard', weapon: 'katana', difficulty: 2, hp: 200, post: { x: 5, z: 0 } },
-				{ name: '보안요원', cast: 'guard', weapon: 'vx7', difficulty: 2, hp: 200, stationary: true, post: { x: -6, y: 3.0, z: -17 } },
-				{ name: '보안요원', cast: 'guard', weapon: 'vx7', difficulty: 2, hp: 200, stationary: true, post: { x: 6, y: 3.0, z: -17 } },
+				{ name: '보안요원', cast: 'guard', weapon: 'katana', difficulty: 2, hp: 200, post: { t: 0.047, off: 2 } },
+				{ name: '보안요원', cast: 'guard', weapon: 'katana', difficulty: 2, hp: 200, post: { t: 0.056, off: 0 } },
+				{ name: '보안요원', cast: 'guard', weapon: 'vx7', difficulty: 2, hp: 200, stationary: true, high: true, post: { t: 0.07, off: 9 } },
+				{ name: '보안요원', cast: 'guard', weapon: 'vx7', difficulty: 2, hp: 200, stationary: true, high: true, post: { t: 0.085, off: 10 } },
 			] },
 		outro: [
 			{ who: '내레이션', text: "보안요원들이 모두 쓰러졌다. 마지막 한 명이 숨을 몰아쉬며 입을 열었다." },

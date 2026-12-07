@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { buildMap, buildLobby } from '../core/maps.js';
 import { RULES, damageFor, roundOutcome, matchWinner, matchReward, rankedDelta, rankedBotDelta, isBackstab, clamp, currentSpread, explosionDamage, meleeHit, reflectVelocity, stepProjectile } from '../core/rules.js';
 import { hasLineOfSight, BODY } from '../core/collision.js';
+import { trailSpot } from '../core/mountain.js';
 import { WEAPONS, SKINS, CATEGORIES } from '../core/weapons.js';
 import { buildArena } from '../engine/arena.js';
 import { createHumanoid, animateHumanoid } from '../engine/humanoid.js';
@@ -23,7 +24,7 @@ const rand = a => a[Math.floor(Math.random() * a.length)];
 
 export class Game {
 	constructor(rd, input, hud) {
-		this.rd = rd; this.input = input; this.hud = hud;
+		this.rd = rd; this.input = input; this.hud = hud; rd.scene.userData.camera = rd.camera; // 지형 맵이 숲 LOD·그림자를 카메라에 맞춘다
 		this.state = 'idle'; this.player = new Player(); this.bot = null; this.arena = null; this.map = null;
 		this.viewmodel = createViewmodel(rd.gunScene); this.fx = createFx(rd.scene);
 		this.botMesh = null; this.shake = 0; this.fov = 85; this.settings = { sens: 1, volume: 0.7, fov: 85 };
@@ -282,11 +283,16 @@ export class Game {
 		this.round++;
 		const side = Math.random() < 0.5 ? 0 : 3, pi = Math.floor(Math.random() * 3);
 		const south = this.cfg.playerSpawn === 'south', ps = this.map.spawns[south ? 3 : side + pi], bs = this.map.spawns[south ? 0 : (side + 3) % 6 + (2 - pi)];
-		this.player.resetRound(ps, ps.z < 0 ? 1 : -1, this.cfg.mode === 'snow');
-		const place = (b, sp, c) => { b.reset(sp, sp.z < 0 ? 1 : -1); if (c?.post) { b.pos.x = c.post.x; b.pos.z = c.post.z; b.pos.y = c.post.y ?? 0; } };
+		const gy = (x, z) => this.map.solids.terrain ? this.map.solids.terrain(x, z) : 0; // 지형 맵이면 지면 높이
+		this.player.resetRound(ps, ps.z < 0 ? 1 : -1, this.cfg.mode === 'snow'); if (this.map.solids.terrain) this.player.pos.y = gy(ps.x, ps.z);
+		const place = (b, sp, c) => {
+			b.reset(sp, sp.z < 0 ? 1 : -1);
+			if (c?.post) { const po = c.post.t !== undefined ? trailSpot(c.post.t, c.post.off ?? 0) : c.post; b.pos.x = po.x; b.pos.z = po.z; b.pos.y = c.post.y ?? (c.post.t !== undefined ? po.y : 0); }
+			if (this.map.solids.terrain && c?.post?.y === undefined) b.pos.y = gy(b.pos.x, b.pos.z);
+		};
 		place(this.bot, bs, this.cfg.bot); this.hideTele();
 		for (const q of this.squad) place(q.bot, bs, q.cfg);
-		if (this.ally) { this.ally.bot.reset({ x: ps.x + 2, z: ps.z + (ps.z < 0 ? 2 : -2) }, 1); this.ally.bot.hp = this.ally.bot.maxHp; }
+		if (this.ally) { this.ally.bot.reset({ x: ps.x + 2, z: ps.z + (ps.z < 0 ? 2 : -2) }, 1); this.ally.bot.hp = this.ally.bot.maxHp; this.ally.bot.pos.y = gy(this.ally.bot.pos.x, this.ally.bot.pos.z); }
 		this.viewmodel.cancelReload(); this.clearThrown(); this.fx.clear();
 		this.state = 'countdown'; this.timer = RULES.countdown; this.roundTime = RULES.roundTime; this.lastBeep = 99;
 		this.lastHitZone = null; this.botDeadT = 0;

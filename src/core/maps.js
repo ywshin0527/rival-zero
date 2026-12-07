@@ -1,5 +1,6 @@
 // 맵 데이터: 좌우(z) 대칭 아레나. 박스 리스트 + 스폰 + 웨이포인트.
 import { makeBox, overlapsAny } from './collision.js';
+import { terrainHeight, inPlayZone, mountainMapData } from './mountain.js';
 
 const HX = 20, HZ = 28, WALL_H = 9;
 
@@ -67,14 +68,11 @@ const DEFS = {
 	},
 	// 스토리 전용: 산 입구(바위·소나무·흙길). 산봉우리와 숲은 engine/arena.js가 외벽 밖에 그린다.
 	mountain: {
-		name: '산 입구', theme: { sky: [0x4a78b8, 0xa9c8e0, 0xf3e6d0], fog: 0xb4c4cc, fogDensity: 0.013, sun: 0xffe2b8, sunPos: [-16, 20, -18],
+		name: '산 입구', theme: { sky: [0x4a78b8, 0xa9c8e0, 0xf3e6d0], fog: 0xb4c4cc, fogDensity: 0.0075, sun: 0xffe2b8, sunPos: [-16, 20, -18],
 			sunPower: 2.8, hemi: [0xcfe0f0, 0x4a5a40, 0.95], accent: 0x8fd060, floor: 'concrete', wall: 'concrete', crate: 'concrete', env: 1.0, scenery: 'mountain',
 			floorTint: 0x8a7a62, tints: { crate: 0x6e6a62, barrier: 0x8a6a48, pillar: 0x2f5a30, step: 0x7a7468, platform: 0x5c5850, wall: 0x6a665c } },
-		// 비대칭 오르막: 남쪽 입구(스폰)에서 시작해 북쪽 바위 턱(높이 3m)까지. 입구 앞 바위 엄폐물, 가운데 계단식 오르막, 턱 위에서는 사수가 내려다본다.
-		half: [],
-		center: [...stairs(0, -11, 5, 9, 0.6, 1.6), B(0, -17, 22, 3.0, 10, 0, 'platform'), B(-13, -4, 5, 1.6, 3, 0, 'crate'), B(13, -4, 5, 1.6, 3, 0, 'crate'),
-			B(-6, 6, 2.4, 1.2, 4, 0, 'barrier'), B(6, 6, 2.4, 1.2, 4, 0, 'barrier'), B(0, 12, 6, 1.1, 1.5, 0, 'barrier'), B(-15, 10, 2.2, 5, 2.2, 0, 'pillar'), B(15, 10, 2.2, 5, 2.2, 0, 'pillar'),
-			B(-16, -10, 3, 2.4, 4, 0, 'crate'), B(16, -10, 3, 2.4, 4, 0, 'crate')],
+		// 100m 산(core/mountain.js): 지형 높이 함수 + 입구~동굴 앞 산길 영역. 박스 충돌 대신 지형 충돌을 쓴다(buildTerrainMap).
+		terrain: true, half: [], center: [],
 	},
 	// 스토리 전용: 어두운 동굴. 천장·종유석·횃불 빛은 engine/arena.js(scenery 'cave')가 만든다.
 	cave: {
@@ -119,9 +117,19 @@ function assemble(id, name, theme, props, spawns, extra = {}, dim = { hx: HX, hz
 	return { id, name, theme, hx: HX, hz: HZ, colliders, solids, spawns, waypoints, ...extra };
 }
 
+// 지형 맵: 충돌 배열에 terrain(x,z)·zone(x,z) 함수를 붙인다(core/collision.js가 읽는다). 박스는 산길 가까운 나무 줄기뿐.
+function buildTerrainMap(id, def) {
+	const d = mountainMapData();
+	const solids = d.trunks.map(e => ({ ...makeBox(e.cx, e.cz, e.w, 6, e.d, e.y - 1), kind: 'trunk', trim: false }));
+	const colliders = [...solids];
+	for (const a of [colliders, solids]) { a.terrain = terrainHeight; a.zone = inPlayZone; }
+	return { id, name: def.name, theme: def.theme, hx: 160, hz: 160, colliders, solids, spawns: d.spawns, waypoints: d.waypoints, terrain: true };
+}
+
 export function buildMap(id) {
 	const def = DEFS[id];
 	if (!def) throw new Error('unknown map ' + id);
+	if (def.terrain) return buildTerrainMap(id, def);
 	const props = [...mirror(def.half), ...def.center];
 	const spawns = [{ x: 0, z: -24 }, { x: -14, z: -23 }, { x: 14, z: -23 }, { x: 0, z: 24 }, { x: -14, z: 23 }, { x: 14, z: 23 }];
 	return assemble(id, def.name, def.theme, props, spawns);

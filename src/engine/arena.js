@@ -1,5 +1,14 @@
 import * as THREE from 'three';
 import { surface, boxGeometry, emissive } from './materials.js';
+import { buildMountainScape } from './mountainscape.js';
+import { texturize } from './forest.js';
+
+const BASE = import.meta.env?.BASE_URL ?? './';
+// 동굴 사진 텍스처(줄무늬 지층·종유석): 벽·천장·바닥·바위에 그대로 입힌다.
+function caveMaterial(tint = 0xffffff, rep = [3, 2]) {
+	const tex = new THREE.TextureLoader().load(`${BASE}textures/mountain/cave.jpg`);
+	return texturize(new THREE.MeshStandardMaterial({ color: tint, roughness: 0.95 }), tex, 1, rep, true);
+}
 
 function skyDome(colors) {
 	const [top, mid, bottom] = colors.map(c => new THREE.Color(c));
@@ -37,12 +46,20 @@ function addMountains(group, map) {
 // 동굴: 바위 천장 + 종유석 + 벽 쪽 횃불(주황 점광원). 난수 고정.
 function addCave(group, map, t) {
 	let seed = 13; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-	const rock = new THREE.MeshStandardMaterial({ color: 0x3a342e, roughness: 1, flatShading: true });
+	const rock = caveMaterial(0xcfc6bc, [3, 2]), pale = new THREE.MeshStandardMaterial({ color: 0xcfc8b8, roughness: 0.5 });
 	const roof = new THREE.Mesh(new THREE.BoxGeometry(map.hx * 2 + 4, 1, map.hz * 2 + 4), rock); roof.position.set(0, 12.5, 0); group.add(roof);
-	for (let i = 0; i < 46; i++) {
-		const h = 1.5 + rnd() * 3.5, c = new THREE.Mesh(new THREE.ConeGeometry(0.3 + rnd() * 0.6, h, 6), rock);
+	// 종유석(천장에서 내려옴) + 물방울 줄기 + 석순(바닥에서 솟음, 벽 쪽에만) — 사진의 동굴처럼
+	for (let i = 0; i < 70; i++) {
+		const h = 1.2 + rnd() * 4.2, c = new THREE.Mesh(new THREE.ConeGeometry(0.2 + rnd() * 0.5, h, 7), rock);
 		c.position.set((rnd() - 0.5) * map.hx * 2, 12 - h / 2, (rnd() - 0.5) * map.hz * 2); c.rotation.x = Math.PI; group.add(c);
 	}
+	for (let i = 0; i < 90; i++) { const h = 0.8 + rnd() * 2.6, d = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, h, 4), pale); d.position.set((rnd() - 0.5) * map.hx * 2, 12 - h / 2 - 0.3, (rnd() - 0.5) * map.hz * 2); group.add(d); }
+	for (let i = 0; i < 34; i++) {
+		const side = i % 2 ? 1 : -1, x = side * (map.hx - 1.5 - rnd() * 4.5), z = (rnd() - 0.5) * (map.hz * 2 - 4), h = 0.6 + rnd() * 2.2;
+		const m = new THREE.Mesh(new THREE.ConeGeometry(0.16 + rnd() * 0.32, h, 7), i % 3 ? rock : pale); m.position.set(x, h / 2, z); m.castShadow = true; group.add(m);
+		if (i % 4 === 0) { const b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.7 + rnd() * 0.8, 0), rock); b.position.set(x + (rnd() - 0.5), 0.3, z + (rnd() - 0.5)); b.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); group.add(b); }
+	}
+	{ const lamp = new THREE.PointLight(0xdfeaff, 70, 30, 1.7); lamp.position.set(-map.hx + 3, 1.3, 8); group.add(lamp); const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })); bulb.position.copy(lamp.position); group.add(bulb); } // 사진 속 하얀 조명
 	const flame = emissive(0xffa040, 2.2);
 	for (const [x, z] of [[-map.hx + 1.2, -14], [-map.hx + 1.2, 14], [map.hx - 1.2, -14], [map.hx - 1.2, 14], [0, -map.hz + 1.2], [0, map.hz - 1.2]]) {
 		const torch = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.06, 0.9, 6), new THREE.MeshStandardMaterial({ color: 0x4a3220, roughness: 1 })); torch.position.set(x, 2.2, z); group.add(torch);
@@ -57,7 +74,7 @@ export function buildArena(scene, map) {
 	scene.add(group);
 	scene.background = null;
 	scene.fog = new THREE.FogExp2(t.fog, t.fogDensity);
-	group.add(skyDome(t.sky));
+	const sky = skyDome(t.sky); group.add(sky);
 	scene.environmentIntensity = t.env;
 
 	const hemi = new THREE.HemisphereLight(t.hemi[0], t.hemi[1], t.hemi[2]); group.add(hemi);
@@ -69,20 +86,28 @@ export function buildArena(scene, map) {
 	sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
 	group.add(sun);
 
+	if (map.terrain) { // 지형 맵(100m 산): 박스 바닥·벽 대신 지형 메시. 그림자·하늘은 카메라를 따라간다.
+		sc.left = -48; sc.right = 48; sc.top = 48; sc.bottom = -48; sc.far = 260; sun.shadow.bias = -0.0006; scene.add(sun.target);
+		const scape = buildMountainScape(group, sun);
+		return { group, meshes: [], update(dt) { const cam = scene.userData.camera; if (cam) { sky.position.copy(cam.position); scape.update(cam, dt); } }, dispose() { scene.remove(group); scene.remove(sun.target); group.traverse(o => { o.geometry?.dispose(); }); } };
+	}
+
 	// 바닥 (큰 평면, 타일 UV)
 	const fw = map.hx * 2 + 4, fd = map.hz * 2 + 4;
 	const floor = new THREE.Mesh(boxGeometry(fw, 1, fd, 4), surface(t.floor, t.floorTint ?? 0xffffff, t.floorTint ? 0.9 : 0.55, t.floorTint ? 0.0 : 0.15));
+	if (t.scenery === 'cave') floor.material = caveMaterial(0x8a847c, [0.09, 0.09]);
 	floor.position.set(0, -0.5, 0); floor.receiveShadow = true; group.add(floor);
 
 	const accent = emissive(t.accent, 1.5);
 	const trimGeo = (w, d) => new THREE.BoxGeometry(w, 0.05, d);
 	const meshes = [];
 
+	const caveWall = t.scenery === 'cave' ? caveMaterial(0xd8d0c8, [0.125, 0.3]) : null;
 	for (const b of map.solids) {
 		const w = b.maxX - b.minX, h = b.maxY - b.minY, d = b.maxZ - b.minZ;
 		const isWall = b.kind === 'wall';
 		const tint = t.tints?.[b.kind], mat = surface(isWall ? t.wall : t.crate, tint ?? (isWall ? 0xd8dce2 : 0xffffff), t.tints ? 0.85 : isWall ? 0.8 : 0.5, t.tints ? 0.0 : isWall ? 0.05 : 0.45);
-		const m = new THREE.Mesh(boxGeometry(w, h, d, 3), mat);
+		const m = new THREE.Mesh(boxGeometry(w, h, d, 3), caveWall ?? mat);
 		m.position.set((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2, (b.minZ + b.maxZ) / 2);
 		m.castShadow = !isWall; m.receiveShadow = true;
 		group.add(m); meshes.push(m);

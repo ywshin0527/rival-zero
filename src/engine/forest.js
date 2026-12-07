@@ -9,8 +9,9 @@ let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 214748364
 function tag(geo, v) { geo.setAttribute('aTex', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count).fill(v), 1)); return geo; }
 
 // 사진 텍스처 재질: 정점색·인스턴스 색은 '밝기'로만 쓰고(그림자감·개체 차이), 색은 사진에서 가져온다. aTex 가 0인 부분은 기존 정점색.
-export function texturize(mat, tex, gain = 1.6, repeat = [2, 2]) {
+export function texturize(mat, tex, gain = 1.6, repeat = [2, 2], full = false) {
 	tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.repeat.set(repeat[0], repeat[1]); mat.map = tex;
+	if (full) return mat; // 전체에 사진을 그대로 입힌다(기본 맵 셰이더)
 	mat.onBeforeCompile = sh => {
 		sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTex; varying float vTex;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTex = aTex;');
 		sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTex;')
@@ -113,15 +114,37 @@ export function makeTrees(count, place, kind = 'pine', seedVal = null) {
 }
 
 // 풀 덤불(가는 칼날 여러 장)과 다양한 돌. 둘 다 인스턴스 하나로 그린다.
-export function grassGeometry(dry = false) {
-	const parts = [];
-	for (let i = 0; i < 9; i++) {
-		const a = rnd() * 6.28, h = 0.35 + rnd() * 0.55, w = 0.07 + rnd() * 0.05, lean = 0.12 + rnd() * 0.25, ox = (rnd() - 0.5) * 0.35, oz = (rnd() - 0.5) * 0.35;
-		const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-w, 0, 0, w, 0, 0, lean * 0.5, h, 0]), 3)); g.setIndex([0, 1, 2]);
-		g.rotateY(a); g.translate(ox, 0, oz); parts.push(dry ? paint(g, new THREE.Color(0xd2b068), new THREE.Color(0x7a5430), 0.12) : paint(g, new THREE.Color(0xa9c25a), new THREE.Color(0x3d5a26), 0.1).toNonIndexed());
-	}
-	const g = mergeGeometries(parts); g.computeVertexNormals(); return g;
+// 풀 5종: 푸른 풀 · 마른 갈색 풀 · 갈대 · 고사리 · 들꽃. 잎 하나하나가 끝으로 가늘어지며 휘어진 띠(4마디)다.
+function blade(h, w, bend, rot, ox, oz, base, tip, jit = 0.1) {
+	const segs = 4, pos = [], idx = [], g = new THREE.BufferGeometry();
+	for (let i = 0; i <= segs; i++) { const k = i / segs, y = h * k, z = bend * h * k * k * 0.55, hw = w * (1 - k * 0.9) * (1 + 0.15 * Math.sin(k * 3)); pos.push(-hw, y, z, hw, y, z); }
+	for (let i = 0; i < segs; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+	g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.rotateY(rot); g.translate(ox, 0, oz);
+	return paint(g, tip, base, jit).toNonIndexed();
 }
+const C = h => new THREE.Color(h);
+function mergeLoose(parts) { for (const g of parts) { g.deleteAttribute('uv'); g.deleteAttribute('normal'); } return mergeGeometries(parts); }
+export function grassGeometries() {
+	const out = {};
+	const clump = (n, hMin, hMax, wMin, wMax, spread, base, tip, droop) => { const parts = []; for (let i = 0; i < n; i++) { const a = rnd() * 6.28, r = rnd() * spread; parts.push(blade(hMin + rnd() * (hMax - hMin), wMin + rnd() * (wMax - wMin), 0.25 + rnd() * droop, a, Math.cos(a) * r, Math.sin(a) * r, base, tip.clone().offsetHSL((rnd() - 0.5) * 0.03, 0, (rnd() - 0.5) * 0.08))); } return parts; };
+	out.green = mergeLoose(clump(16, 0.35, 0.9, 0.035, 0.06, 0.22, C(0x2f4a1c), C(0x9cc254), 0.6));
+	out.dry = mergeLoose(clump(15, 0.3, 0.8, 0.03, 0.055, 0.22, C(0x5a3f22), C(0xd6b46c), 0.9));
+	const reed = clump(9, 0.9, 1.6, 0.025, 0.04, 0.16, C(0x4a5a26), C(0xc2b46a), 0.35);
+	for (let i = 0; i < 3; i++) { const sh = new THREE.CapsuleGeometry(0.035, 0.22, 2, 5); sh.translate((rnd() - 0.5) * 0.12, 1.5 + rnd() * 0.15, (rnd() - 0.5) * 0.12); reed.push(paint(sh, C(0xb08a4a), C(0x7a5a2a)).toNonIndexed()); }
+	out.reed = mergeLoose(reed);
+	const fern = []; for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.28 + rnd() * 0.3; fern.push(blade(0.7 + rnd() * 0.3, 0.13 + rnd() * 0.05, 1.5 + rnd() * 0.6, a, 0, 0, C(0x1f3a16), C(0x5a8a34), 0.12)); }
+	out.fern = mergeLoose(fern);
+	const fl = clump(5, 0.3, 0.55, 0.03, 0.045, 0.1, C(0x2f5a1c), C(0x6a9a38), 0.2);
+	for (let i = 0; i < 3; i++) { // 줄기 끝 꽃: 꽃잎 6장 + 노란 꽃술
+		const x = (rnd() - 0.5) * 0.25, z = (rnd() - 0.5) * 0.25, h = 0.38 + rnd() * 0.2, st = new THREE.CylinderGeometry(0.008, 0.012, h, 4); st.translate(x, h / 2, z); fl.push(paint(st, C(0x2f5a1c), C(0x4a7a2a)).toNonIndexed());
+		for (let p = 0; p < 6; p++) { const a = (p / 6) * 6.28, pt = new THREE.BufferGeometry(); pt.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, Math.cos(a - 0.35) * 0.075, 0.015, Math.sin(a - 0.35) * 0.075, Math.cos(a + 0.35) * 0.075, 0.015, Math.sin(a + 0.35) * 0.075], 3)); pt.translate(x, h, z); fl.push(paint(pt, C(0xffffff), C(0xdddddd)).toNonIndexed()); }
+		const ctr = new THREE.IcosahedronGeometry(0.02, 0); ctr.translate(x, h + 0.01, z); fl.push(paint(ctr, C(0xe8b820), C(0xc89810)).toNonIndexed());
+	}
+	out.flower = mergeLoose(fl);
+	for (const k of Object.keys(out)) out[k].computeVertexNormals();
+	return out;
+}
+export function grassGeometry(dry = false) { const g = grassGeometries(); return dry ? g.dry : g.green; }
 export function rockGeometry(detail = 1) {
 	const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position;
 	for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 0.85 + 0.15 * Math.sin(x * 5.1 + z * 3.3) + 0.12 * Math.cos(y * 6.7 + x * 2.2); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.7, p.getZ(i) * k); }

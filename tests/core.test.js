@@ -106,7 +106,7 @@ test('스토리 데이터 참조 검증', () => {
 	assert.equal(CHAPTERS[0].fight.toWin, 3); assert.equal(CHAPTERS[0].fight.botToWin, 3); assert.ok(CHAPTERS[0].choice);
 	assert.equal(CHAPTERS[0].fight.only, 'katana'); // 챕터 1은 카타나만
 	const f2 = CHAPTERS[1].fight; assert.equal(f2.squad.length + 1, 5); assert.ok(f2.counter && f2.ally); // 보안요원 5명 동시
-	assert.ok(f2.squad.some(q => q.post.y > 0 && q.stationary)); // 높은 곳 사수
+	assert.ok(f2.squad.some(q => q.high && q.stationary && q.post.off > 5)); // 산비탈 위 사수(길 안쪽 = 더 높은 곳)
 	const f3 = CHAPTERS[2].fight; assert.ok(f3.dash && f3.ally && f3.foe.stationary && f3.foe.slam.windup > 1); // 대시·동료·제자리 내려치기
 	assert.ok(f3.foe.hp < 500 && f3.foe.scale < 2 && WEAPONS[f3.foe.weapon].category === 'npc');
 	for (const c of CHAPTERS) for (const q of [c.fight.foe, ...(c.fight.squad ?? [])]) assert.ok(WEAPONS[q.weapon], q.weapon);
@@ -471,4 +471,36 @@ test('RPG·유탄 발사기: 폭발 투사체 수치', () => {
 	assert.equal(r.damage, 70); assert.equal(r.projectile.explode.direct, 100); assert.equal(r.mag, 1); assert.ok(!r.premium);
 	assert.equal(l.damage, 50); assert.equal(l.projectile.explode.direct, 80); assert.equal(l.mag, 6); assert.ok(l.premium && l.price > WEAPONS.ecannon.price);
 	for (const w of [r, l]) { assert.ok(explosionDamage(w.damage, w.projectile.explode.radius, 0) === w.damage); assert.ok(explosionDamage(w.damage, w.projectile.explode.radius, 0.5) > 0); } // 코앞에서도 피해
+});
+
+// ── 100m 산(지형 충돌·투명 벽) ──
+import { MOUNTAIN, terrainHeight, trailSpot, nearestTrail, inPlayZone, scatter } from '../src/core/mountain.js';
+import { buildMap as buildMapM } from '../src/core/maps.js';
+import { moveBody as moveBodyM, rayBoxes as rayBoxesM, hasLineOfSight as losM } from '../src/core/collision.js';
+
+test('산: 정상 높이 100m, 산길은 입구에서 정상까지 일정하게 오른다', () => {
+	assert.ok(Math.abs(terrainHeight(0, 0) - MOUNTAIN.peak) < 1.5);
+	let prev = -1; for (let t = 0; t <= 1; t += 0.1) { const s = trailSpot(t, 0); assert.ok(s.y > prev); prev = s.y; }
+	assert.ok(scatter().trees.filter(t => t.kind === 'broad').length === 700 && scatter().trees.filter(t => t.kind === 'pine').length === 1400);
+});
+
+test('산: 산길 따라 걸어 오르고, 길 옆·동굴 뒤는 투명 벽으로 막힌다', () => {
+	const map = buildMapM('mountain'), s = trailSpot(0.008, 0), body = { pos: { x: s.x, y: s.y, z: s.z }, vel: { x: 0, y: 0, z: 0 }, onGround: false };
+	for (let i = 0; i < 60 * 130; i++) {
+		const n = nearestTrail(body.pos.x, body.pos.z).p, q = trailSpot(Math.min(1, n.t + 0.004), 0), dx = q.x - body.pos.x, dz = q.z - body.pos.z, L = Math.hypot(dx, dz) || 1;
+		body.vel.x = dx / L * 7; body.vel.z = dz / L * 7; body.vel.y -= 25 / 60; moveBodyM(body, 1 / 60, map.colliders);
+	}
+	const n = nearestTrail(body.pos.x, body.pos.z);
+	assert.ok(n.p.t > MOUNTAIN.wallT - 0.02 && n.p.t <= MOUNTAIN.wallT + 0.001 && inPlayZone(body.pos.x, body.pos.z)); // 끝까지 올라 벽에서 멈춤
+	assert.ok(body.onGround && Math.abs(body.pos.y - terrainHeight(body.pos.x, body.pos.z)) < 0.2); // 지면에 붙어 있다
+	const s2 = trailSpot(0.3, 0), b2 = { pos: { x: s2.x, y: s2.y, z: s2.z }, vel: { x: 0, y: 0, z: 0 }, onGround: false };
+	for (let i = 0; i < 360; i++) { b2.vel.x = s2.x / Math.hypot(s2.x, s2.z) * 7; b2.vel.z = s2.z / Math.hypot(s2.x, s2.z) * 7; b2.vel.y -= 25 / 60; moveBodyM(b2, 1 / 60, map.colliders); }
+	assert.ok(nearestTrail(b2.pos.x, b2.pos.z).d <= MOUNTAIN.zoneWidth + 0.1); // 길 옆 투명 벽
+});
+
+test('산: 총알·시야는 언덕 지형에 막힌다', () => {
+	const map = buildMapM('mountain'), a = trailSpot(0.05, 0), b = trailSpot(0.4, 0);
+	assert.equal(losM({ x: a.x, y: a.y + 1.6, z: a.z }, { x: b.x, y: b.y + 1.6, z: b.z }, map.solids), false); // 산을 사이에 둔 두 점
+	const c = trailSpot(0.052, 0); assert.equal(losM({ x: a.x, y: a.y + 1.6, z: a.z }, { x: c.x, y: c.y + 1.6, z: c.z }, map.solids), true);
+	assert.ok(rayBoxesM({ x: a.x, y: a.y + 1.6, z: a.z }, { x: 0, y: -1, z: 0 }, map.solids, 50) > 1.5); // 바로 아래 지면
 });

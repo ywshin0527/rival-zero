@@ -71,3 +71,60 @@ export function caveSite() {
 	const x = c.x + inX * off, z = c.z + inZ * off;
 	return { x, z, y: terrainHeight(x, z), trail: c, facing: Math.atan2(-inX, -inZ) };
 }
+
+// ── 게임 연동: 플레이 영역(투명 벽), 길 위 위치 지정, 숲·돌·풀 배치 ──────────────────────────
+MOUNTAIN.wallT = 0.64;      // 이 지점(동굴 입구 바로 뒤)부터는 투명 벽 — 이야기가 아직 이어지지 않아 더 오르지 못한다
+MOUNTAIN.zoneWidth = 11;    // 산길 중심에서 좌우로 이만큼까지만 갈 수 있다(투명 벽)
+
+// 걸어 다닐 수 있는 영역: 산길 중심 ±zoneWidth, 입구~wallT 구간. (충돌 모듈이 boxes.zone 으로 쓴다)
+export function inPlayZone(x, z) {
+	const { p, d } = nearestTrail(x, z);
+	return d <= MOUNTAIN.zoneWidth && p.t <= MOUNTAIN.wallT;
+}
+
+// 산길 위 위치: t(0~1), off(m) = 길 중심에서 산 안쪽(정상 쪽)으로 +, 바깥으로 −. 높이는 지면을 따른다.
+export function trailSpot(t, off = 0) {
+	const p = trailPoint(t), p2 = trailPoint(Math.min(1, t + 0.002)), tx = p2.x - p.x, tz = p2.z - p.z, L = Math.hypot(tx, tz) || 1;
+	const nx = -tz / L, nz = tx / L, len = Math.hypot(p.x, p.z) || 1, s = (nx * -p.x + nz * -p.z) / len >= 0 ? 1 : -1; // 안쪽을 가리키는 법선 방향
+	const x = p.x + nx * s * off, z = p.z + nz * s * off;
+	return { x, z, y: terrainHeight(x, z), yaw: Math.atan2(-tx, -tz) };
+}
+
+function rng(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+let SCATTER = null;
+// 숲·돌·풀 배치(고정 시드, 순수). 나무 중 산길 가까이 있는 것은 줄기가 막는다(trunks).
+export function scatter() {
+	if (SCATTER) return SCATTER;
+	const M = MOUNTAIN, trees = [], rocks = [], tufts = [], trunks = [];
+	const mk = (kind, r, x, y, z) => ({ x, y, z, kind, s: kind === 'broad' ? 0.85 + r() * 0.7 : 0.75 + r() * 0.75, sy: 0.9 + r() * 0.35, ry: r() * 6.28, lx: (r() - 0.5) * 0.08, lz: (r() - 0.5) * 0.08, hue: r() - 0.5 });
+	let r = rng(11);
+	for (let n = 0; n < 1400;) { const a = r() * 6.283, rr = 14 + r() * (M.baseR + 40), x = Math.cos(a) * rr, z = Math.sin(a) * rr, y = terrainHeight(x, z); if (y > 68 || nearestTrail(x, z).d < M.trailWidth / 2 + 2.5) continue; trees.push(mk('pine', r, x, y, z)); n++; }
+	r = rng(977);
+	for (let n = 0; n < 700;) { const a = r() * 6.283, rr = 14 + r() * (M.baseR + 30), x = Math.cos(a) * rr, z = Math.sin(a) * rr, y = terrainHeight(x, z); if (y > 58 || nearestTrail(x, z).d < M.trailWidth / 2 + 3) continue; trees.push(mk('broad', r, x, y, z)); n++; }
+	for (const t of trees) { const { p, d } = nearestTrail(t.x, t.z); if (d <= M.zoneWidth + 1 && p.t <= M.wallT + 0.03) { const w = 0.9 * t.s; trunks.push({ cx: t.x, cz: t.z, w, h: 5, d: w, y: t.y }); } }
+	r = rng(23);
+	for (let i = 0; i < 2600; i++) {
+		const t = r(), p = trailPoint(t), p2 = trailPoint(Math.min(1, t + 0.002)), tx = p2.x - p.x, tz = p2.z - p.z, L = Math.hypot(tx, tz) || 1, side = r() < 0.5 ? -1 : 1, nx = -tz / L, nz = tx / L, hw = M.trailWidth / 2;
+		if (rocks.length < 1500 && i < 1800) {
+			const onTrail = r() < 0.3, off = onTrail ? (r() - 0.5) * hw * 1.7 : hw + (r() - 0.2) * 2.2, x = p.x + nx * off * (onTrail ? 1 : side), z = p.z + nz * off * (onTrail ? 1 : side), big = r() < 0.1, sc = big ? 0.9 + r() * 1.1 : 0.12 + r() * 0.5;
+			rocks.push({ x, y: terrainHeight(x, z) + sc * 0.25, z, sx: sc * (1 + r() * 0.5), sy: sc, sz: sc * (1 + r() * 0.5), ex: r() * 3, ey: r() * 6, ez: r() * 3, l: 0.32 + r() * 0.25 });
+		}
+		for (let k = 0; k < 5; k++) { const off = r() < 0.15 ? (r() - 0.5) * hw * 1.6 : hw + 0.3 + r() * 4.0, x = p.x + nx * off * side + (r() - 0.5) * 0.8, z = p.z + nz * off * side + (r() - 0.5) * 0.8; tufts.push(tuft(r, x, z, 0.7 + r() * 1.1)); }
+	}
+	for (let i = 0; i < 3600; i++) { const t = r(), p = trailPoint(t), a = r() * 6.28, d = 8 + r() * 34, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (nearestTrail(x, z).d < M.trailWidth / 2 + 0.5) continue; tufts.push(tuft(r, x, z, 0.8 + r())); }
+	function tuft(rr, x, z, sc) { // kind: 0 푸른 풀 1 마른 갈색 풀 2 갈대(키 큰 풀) 3 고사리 4 들꽃
+		const q = rr(); const kind = q < 0.34 ? 0 : q < 0.62 ? 1 : q < 0.76 ? 2 : q < 0.88 ? 3 : 4;
+		return { x, y: terrainHeight(x, z) - 0.03, z, kind, sc, sy: 0.8 + rr() * 0.6, ry: rr() * 6.28, v: rr() };
+	}
+	SCATTER = { trees, rocks, tufts, trunks };
+	return SCATTER;
+}
+
+// 지형 맵 정의(충돌·AI에 필요한 것): 스폰, 웨이포인트(산길 위), 줄기 충돌 상자.
+export function mountainMapData() {
+	const spawns = [], pts = [0.014, 0.02, 0.026, 0.008, 0.016, 0.024].map(t => trailSpot(t, 0));
+	// 플레이어(남쪽 3번) 는 입구 쪽에서 산길 위쪽(정상 방향)을 보고 시작. 나머지는 같은 구간의 예비 스폰.
+	for (const s of pts) spawns.push({ x: s.x, z: s.z, yaw: s.yaw });
+	const waypoints = []; for (let t = 0.02; t <= MOUNTAIN.wallT; t += 0.008) { const s = trailSpot(t, 0); waypoints.push({ x: s.x, z: s.z }); }
+	return { spawns, waypoints, trunks: scatter().trunks };
+}

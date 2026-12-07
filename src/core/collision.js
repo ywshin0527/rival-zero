@@ -29,11 +29,17 @@ export function moveBody(body, dt, boxes, radius = BODY.radius) {
 		if (v.y <= 0) { p.y = b.maxY; v.y = 0; body.onGround = true; }
 		else { p.y = b.minY - h - EPS; v.y = 0; }
 	}
+	// 지형(boxes.terrain(x,z) → 지면 높이): 발이 지면 아래면 올려놓고, 내리막에서는 지면에 붙는다.
+	const T = boxes.terrain, Z = boxes.zone;
+	if (T) { const gy = T(p.x, p.z); if (p.y < gy || (v.y <= 0 && p.y - gy < 0.16)) { p.y = gy; if (v.y < 0) v.y = 0; body.onGround = true; } }
 	// 수평 (축별)
 	for (const axis of ['x', 'z']) {
 		const delta = v[axis] * dt;
 		if (delta === 0) continue;
 		p[axis] += delta;
+		// 영역 제한(boxes.zone(x,z) → 갈 수 있는가): 투명 벽. 지형이 너무 가파르면(약 50° 이상) 막힌다.
+		if (Z && !Z(p.x, p.z)) { p[axis] -= delta; v[axis] = 0; body.hitWall = true; continue; }
+		if (T && T(p.x, p.z) - p.y > Math.abs(delta) * 1.2 + 0.3) { p[axis] -= delta; v[axis] = 0; body.hitWall = true; continue; }
 		for (const b of boxes) {
 			if (!overlaps(p, radius, h, b)) continue;
 			const rise = b.maxY - p.y;
@@ -68,12 +74,26 @@ export function rayBox(o, d, b, maxT = Infinity) {
 	return t0;
 }
 
+// 광선 vs 지형(boxes.terrain): 일정 간격으로 걸어가며 지면 아래로 내려가는 지점을 찾고 이분 탐색으로 다듬는다.
+function rayTerrain(o, d, T, maxT) {
+	const lim = Math.min(maxT, 400), below = t => o.y + d.y * t < T(o.x + d.x * t, o.z + d.z * t);
+	if (below(0)) return null; // 이미 땅속이면 무시
+	let t = 0, prev = 0;
+	while (t < lim) {
+		t = Math.min(lim, t + (t < 40 ? 0.5 : 2));
+		if (below(t)) { let lo = prev, hi = t; for (let k = 0; k < 8; k++) { const m = (lo + hi) / 2; if (below(m)) hi = m; else lo = m; } return hi; }
+		prev = t;
+	}
+	return null;
+}
+
 export function rayBoxes(o, d, boxes, maxT = Infinity) {
 	let best = null;
 	for (const b of boxes) {
 		const t = rayBox(o, d, b, best ?? maxT);
 		if (t !== null && (best === null || t < best)) best = t;
 	}
+	if (boxes.terrain) { const t = rayTerrain(o, d, boxes.terrain, best ?? maxT); if (t !== null && (best === null || t < best)) best = t; }
 	return best;
 }
 
@@ -102,8 +122,10 @@ export function rayBoxesHit(o, d, boxes, maxT = Infinity) {
 		const t = rayBox(o, d, b, best ?? maxT);
 		if (t !== null && (best === null || t < best)) { best = t; hitBox = b; }
 	}
+	if (boxes.terrain) { const t = rayTerrain(o, d, boxes.terrain, best ?? maxT); if (t !== null && (best === null || t < best)) { best = t; hitBox = null; } }
 	if (best === null) return null;
 	const p = { x: o.x + d.x * best, y: o.y + d.y * best, z: o.z + d.z * best };
+	if (hitBox === null) return { t: best, box: { kind: 'terrain' }, point: p, normal: { x: 0, y: 1, z: 0 } };
 	const faces = [
 		[Math.abs(p.x - hitBox.minX), -1, 0, 0], [Math.abs(p.x - hitBox.maxX), 1, 0, 0],
 		[Math.abs(p.y - hitBox.minY), 0, -1, 0], [Math.abs(p.y - hitBox.maxY), 0, 1, 0],

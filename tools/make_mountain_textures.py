@@ -21,3 +21,9 @@ r1 = np.asarray(levels(mirror(load('23.webp')), 0.5)).astype(np.float32)
 im2 = Image.open(f'{src}/24.png').convert('RGB').resize((512, 512), Image.LANCZOS); r2 = np.asarray(levels(mirror(im2), 0.42)).astype(np.float32)
 rng = np.random.default_rng(4); m = rng.random((8, 8)).astype(np.float32); m = np.asarray(Image.fromarray((m * 255).astype(np.uint8)).resize((512, 512), Image.BICUBIC)).astype(np.float32) / 255
 m = np.clip((m - 0.35) * 2.4, 0, 1)[..., None]; rock = r1 * (1 - m * 0.55) + (r2 * 1.1) * (m * 0.55) + 0; Image.fromarray(np.clip(rock, 0, 255).astype(np.uint8)).save(f'{out}/rock.jpg', quality=88)
+# 동굴: 줄무늬 지층·종유석 사진(25.webp). 지층이 가로 띠라 좌우만 거울 반복(1024x512)하고 위아래는 가장자리를 섞어 이음매를 없앤다.
+im = Image.open(f'{src}/25.webp').convert('RGB').resize((512, 512), Image.LANCZOS); a = np.asarray(im).astype(np.float32)
+a = np.concatenate([a, a[:, ::-1]], 1); a = np.asarray(levels(Image.fromarray(a.astype(np.uint8)), 0.36)).astype(np.float32)
+n = 64; w = np.linspace(0, 1, n)[:, None, None]; top = a[:n].copy(); bot = a[-n:].copy()
+a[:n] = top * w + bot * (1 - w)  # 위쪽 n행을 아래쪽 n행과 섞어 위→아래로 이어지게 한다
+Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(f'{out}/cave.jpg', quality=88)

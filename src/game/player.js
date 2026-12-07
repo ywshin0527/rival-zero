@@ -19,7 +19,7 @@ export class Player {
 	resetRound(spawn, facingZ, infinite = false) {
 		this.infinite = infinite || !balanceLive(); // 탄 제한도 패치 시각 이후에만
 		this.pos.x = spawn.x; this.pos.y = 0; this.pos.z = spawn.z; this.vel.x = this.vel.y = this.vel.z = 0;
-		this.yaw = facingZ > 0 ? Math.PI : 0; this.pitch = 0; this.recoil.pitch = this.recoil.yaw = 0;
+		this.yaw = spawn.yaw ?? (facingZ > 0 ? Math.PI : 0); this.pitch = 0; this.recoil.pitch = this.recoil.yaw = 0;
 		this.hp = RULES.maxHealth; this.alive = true; this.stunT = 0; this.slideT = 0; this.dashT = 0; this.dashCd = 0; this.crouch = false; this.height = BODY.height; this.fireCd = 0.3; this.reloadT = 0; this.bloom = 0; this.ads = false;
 		this.reserve = {}; for (const id of this.loadout) { this.ammo[id] = WEAPONS[id].mag; this.reserve[id] = reserveFor(WEAPONS[id]); }
 		this.weaponId = this.loadout[0];

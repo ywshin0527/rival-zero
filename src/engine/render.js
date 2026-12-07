@@ -38,7 +38,7 @@ export function createRenderer(canvas) {
 
 	const scene = new THREE.Scene();
 	const gunScene = new THREE.Scene();
-	const camera = new THREE.PerspectiveCamera(85, window.innerWidth / window.innerHeight, 0.05, 300);
+	const camera = new THREE.PerspectiveCamera(85, window.innerWidth / window.innerHeight, 0.05, 700);
 	const gunCamera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.01, 10);
 	scene.add(camera);
 	gunScene.environment = envTex; gunScene.environmentIntensity = 0.45;
