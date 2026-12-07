@@ -114,6 +114,8 @@ body.is-touch #slots { display: none; }
 #t-jump { right: calc(12vw - var(--b) / 2); bottom: calc(24vh - var(--b) / 2); }
 #t-slide { right: calc(25vw - var(--b) / 2); bottom: calc(21vh - var(--b) / 2); font-size: 11px; }
 #t-reload { right: calc(30vw - var(--b) / 2); bottom: calc(38vh - var(--b) / 2); }
+#t-dash { right: calc(36vw - var(--b) / 2); bottom: calc(20vh - var(--b) / 2); font-size: 12px; background: linear-gradient(to top, rgba(10,14,22,.6) var(--cd, 0%), rgba(64,170,255,.45) var(--cd, 0%)) !important; border-color: rgba(120,200,255,.85) !important; }
+#t-dash.cool { color: rgba(255,255,255,.5); }
 #t-slots { position: absolute; top: 12px; right: 14px; display: flex; gap: 8px; }
 #t-slots .slot { position: relative; }
 #touch button.active { background: rgba(255,178,62,.45); border-color: #fff; box-shadow: 0 0 12px rgba(255,178,62,.7); }

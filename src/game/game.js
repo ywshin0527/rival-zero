@@ -58,7 +58,7 @@ export class Game {
 		this.hideTele();
 		const g = new THREE.Group(), red = new THREE.MeshBasicMaterial({ color: 0xff3a2a, transparent: true, opacity: 0.28, depthWrite: false }), ring = new THREE.MeshBasicMaterial({ color: 0xff5a3a, depthWrite: false });
 		const disc = new THREE.Mesh(new THREE.CircleGeometry(t.r, 48), red); disc.rotation.x = -Math.PI / 2; const rg = new THREE.Mesh(new THREE.RingGeometry(t.r - 0.25, t.r, 48), ring); rg.rotation.x = -Math.PI / 2;
-		g.add(disc, rg); g.position.set(t.x, 0.06, t.z); this.rd.scene.add(g); this.tele = { g, red, t: t.t, T: t.t };
+		g.add(disc, rg); g.position.set(t.x, 0.06, t.z); this.rd.scene.add(g); this.tele = { g, red, t: t.t, T: t.t, follow: t.follow ?? null };
 	}
 	hideTele() { if (this.tele) { this.rd.scene.remove(this.tele.g); this.tele = null; } }
 
@@ -347,7 +347,7 @@ export class Game {
 			this.stepFoe(bot, dt, true);
 			for (const q of this.squad) this.stepFoe(q.bot, dt, true);
 			this.stepAlly(dt, true);
-			if (this.tele) { this.tele.t -= dt; this.tele.red.opacity = 0.2 + 0.4 * (1 - Math.max(0, this.tele.t) / this.tele.T); if (this.tele.t <= 0) this.hideTele(); }
+			if (this.tele) { const fb = this.tele.follow; if (fb?.punchAt) this.tele.g.position.set(fb.punchAt.x, 0.06, fb.punchAt.z); if (fb && (!fb.alive || fb.windupT <= 0)) { this.hideTele(); } else { this.tele.t -= dt; this.tele.red.opacity = 0.2 + 0.4 * (1 - Math.max(0, this.tele.t) / this.tele.T); if (this.tele.t <= 0) this.hideTele(); } }
 			this.roundTime -= dt;
 			const out = roundOutcome(player.hp / RULES.maxHealth, this.totalHp() / this.totalMax(), this.roundTime <= 0);
 			if (out) this.endRound(out);
@@ -656,9 +656,14 @@ export class Game {
 
 	// 근접 봇(카타나)의 베기: 사거리 안이면 플레이어에게 피해, 팔을 휘두르는 연출
 	botMelee(s, b = this.bot) {
-		const mesh = this.meshFor(b); if (mesh) mesh.userData.attack = { kind: s.slam ? 'slam' : 'slash', t: 0 };
+		const mesh = this.meshFor(b); if (mesh) mesh.userData.attack = { kind: s.punch ? 'punch' : 'slash', t: 0 };
 		sfx.play('knife');
 		const p = this.player, dx = p.pos.x - b.pos.x, dz = p.pos.z - b.pos.z;
+		if (s.punch) { // 괴물 주먹: 고정된 붉은 원 안이면 맞는다(대시 중이면 무적)
+			this.hideTele(); this.shake = Math.max(this.shake, 0.5); sfx.play('hurt', { gain: 0.4 });
+			if (p.alive && Math.hypot(p.pos.x - s.at.x, p.pos.z - s.at.z) <= s.r + 0.3 && p.pos.y < 2.5) this.damagePlayer(s.dmg, { x: b.pos.x, z: b.pos.z });
+			return;
+		}
 		if (Math.hypot(dx, dz) <= s.reach + 0.3 && p.alive && p.pos.y < b.pos.y + 1.2) { this.damagePlayer(s.dmg, { x: b.pos.x, z: b.pos.z }); sfx.play('hurt'); }
 	}
 
@@ -758,9 +763,9 @@ export class Game {
 			// 모델 정면(+z)이 조준 방향(-sin yaw, -cos yaw)을 보도록 yaw+π. 몸 돌리기는 부드럽게
 			const want = b.yaw + Math.PI, dy = ((want - mesh.rotation.y + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
 			mesh.rotation.y += Math.abs(dy) > 2.5 ? dy : dy * Math.min(1, dt * 14);
-			const vx = b.vel?.x ?? 0, vz = b.vel?.z ?? 0, vs = Math.hypot(vx, vz), sp = vs > 0.05 ? vs : (b.speed ?? 0), sl = b.cfg?.slam;
+			const vx = b.vel?.x ?? 0, vz = b.vel?.z ?? 0, vs = Math.hypot(vx, vz), sp = vs > 0.05 ? vs : (b.speed ?? 0), sl = b.cfg?.punch;
 			animateBody(mesh, dt, { speed: sp, fwd: vs > 0.05 ? -vx * Math.sin(b.yaw) - vz * Math.cos(b.yaw) : sp, side: vs > 0.05 ? vx * Math.cos(b.yaw) - vz * Math.sin(b.yaw) : 0,
-				air: b.onGround === false && !b.cfg?.stationary, dead: !b.alive, pitch: b.pitch, windup: sl && b.windupT > 0 ? 1 - b.windupT / sl.windup : 0 });
+				air: b.onGround === false && !b.cfg?.stationary, dead: !b.alive, pitch: b.pitch, windup: sl && b.windupT > 0 ? 1 - b.windupT / sl.windup : 0, windKind: sl ? 'punch' : null });
 			mesh.userData.head.rotation.x = -b.pitch * 0.5;
 		};
 		if (this.botMesh && bot) sync(this.botMesh, bot);
@@ -771,7 +776,7 @@ export class Game {
 		if (running) {
 			const spread = currentSpread(w, player.bloom, player.speed, player.ads, player.onGround);
 			this.hud.update({ maxHp: RULES.maxHealth, hp: player.hp, ammo: player.ammo[w.id], mag: w.mag, reserve: !player.infinite && w.mag > 0 && w.reload > 0 ? (player.reserve[w.id] ?? 0) : undefined, melee: w.category === 'melee', name: w.name, reloading: player.reloadT > 0, reloadFrac: player.reloadT > 0 ? 1 - player.reloadT / w.reload : 0,
-				spread, fov: this.fov, time: this.state === 'live' ? this.roundTime : null, botHp: bot ? this.totalHp() : 0, botMax: bot ? this.totalMax() : RULES.maxHealth, ads: player.ads && w.scope, slot: player.loadout.indexOf(w.id), loadout: player.loadout, ammoAll: player.ammo });
+				spread, fov: this.fov, time: this.state === 'live' ? this.roundTime : null, botHp: bot ? this.totalHp() : 0, botMax: bot ? this.totalMax() : RULES.maxHealth, ads: player.ads && w.scope, dash: player.dashEnabled, dashCd: player.dashCd / RULES.dashCooldown, slot: player.loadout.indexOf(w.id), loadout: player.loadout, ammoAll: player.ammo });
 		}
 		if (!this.headless) rd.render(dt);
 	}

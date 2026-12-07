@@ -3,7 +3,7 @@ import * as THREE from 'three';
 // 절차적 인물 애니메이션(사람·박스 인간 공통). 모델의 userData(legL/legR/armL/armR/torso/head)를 그대로 쓰고,
 // 처음 호출할 때 골반(pelvis)·척추(spine) 관절을 끼워 넣는다(rig). 상태:
 //  speed(m/s), fwd/side(몸 기준 앞·옆 속도), air(공중), dead, pitch(조준 상하), windup(0~1 내려치기 예고)
-// 이벤트(userData에 넣으면 한 번 재생): attack {kind:'slash'|'slam'}, hitT(맞은 움찔), recoil(사격 반동)
+// 이벤트(userData에 넣으면 한 번 재생): attack {kind:'slash'|'slam'|'punch'}, hitT(맞은 움찔), recoil(사격 반동)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const mix = (a, b, t) => a + (b - a) * t;
@@ -88,14 +88,27 @@ export function animateBody(h, dt, st = {}) {
 
 	// 공격 동작
 	const at = u.attack;
-	if (st.windup > 0 && !at) { // 괴물 내려치기 예고: 두 팔을 머리 위로 천천히 치켜들고 상체를 뒤로 젖힌다
+	if (st.windup > 0 && !at && st.windKind === 'punch') { // 괴물 펀치 예고: 오른 주먹을 천천히 뒤로 젖히고 몸을 비틀며 웅크린다. 왼팔은 앞으로
+		const w = sstep(0, 1, st.windup), R2 = u.armR, L2 = u.armL;
+		R2.rotation.x = mix(R2.rotation.x, 1.0, w); R2.rotation.z = mix(R2.rotation.z, -0.35, w); if (R2.userData.fore) R2.userData.fore.rotation.x = mix(R2.userData.fore.rotation.x, -1.3, w);
+		L2.rotation.x = mix(L2.rotation.x, -1.1, w); if (L2.userData.fore) L2.userData.fore.rotation.x = mix(L2.userData.fore.rotation.x, -0.4, w);
+		spine.rotation.y += 0.65 * w; spine.rotation.x += 0.12 * w; pelvis.rotation.y += 0.2 * w; pelvis.position.y -= 0.08 * w;
+		for (const leg of [u.legL, u.legR]) { leg.rotation.x -= 0.25 * w; if (leg.userData.knee) leg.userData.knee.rotation.x += 0.45 * w; }
+	} else if (st.windup > 0 && !at) { // 괴물 내려치기 예고: 두 팔을 머리 위로 천천히 치켜들고 상체를 뒤로 젖힌다
 		const w = sstep(0, 1, st.windup);
 		for (const arm of [u.armL, u.armR]) { arm.rotation.x = mix(arm.rotation.x, -2.9, w); arm.rotation.z *= 1 - w; if (arm.userData.fore) arm.userData.fore.rotation.x = mix(arm.userData.fore.rotation.x, -0.5, w); }
 		spine.rotation.x -= 0.28 * w; pelvis.position.y -= 0.06 * w;
 	}
 	if (at) {
-		at.t += dt; const dur = at.kind === 'slam' ? 0.75 : 0.42, p = at.t / dur;
+		at.t += dt; const dur = at.kind === 'slam' ? 0.75 : at.kind === 'punch' ? 0.9 : 0.42, p = at.t / dur;
 		if (p >= 1) u.attack = null;
+		else if (at.kind === 'punch') { // 펀치: 젖힌 주먹을 몸을 돌리며 앞으로 쭉 내지르고(0~0.15) 잠시 뻗은 채 있다가 돌아온다
+			const hit = sstep(0, 0.15, p), rec = sstep(0.5, 1, p), w = hit * (1 - rec), R2 = u.armR, base = R2.rotation.x;
+			R2.rotation.x = mix(mix(1.0, -1.6, hit), base, rec); R2.rotation.z = mix(-0.1, R2.rotation.z, rec); if (R2.userData.fore) R2.userData.fore.rotation.x = mix(mix(-1.3, -0.05, hit), R2.userData.fore.rotation.x, rec);
+			u.armL.rotation.x = mix(-0.3, u.armL.rotation.x, rec);
+			spine.rotation.y += mix(0.65, -0.55, hit) * (1 - rec); spine.rotation.x += 0.3 * w; pelvis.rotation.y -= 0.25 * w; pelvis.position.z = 0.3 * w;
+			u.legL.rotation.x -= 0.45 * w; u.legR.rotation.x += 0.3 * w; if (u.legL.userData.knee) u.legL.userData.knee.rotation.x += 0.4 * w;
+		}
 		else if (at.kind === 'slam') { // 쾅: 팔을 한 번에 내리찍고 무릎·상체가 같이 꺾였다가 천천히 일어난다
 			const hit = sstep(0, 0.18, p), rec = sstep(0.45, 1, p), w = hit * (1 - rec);
 			for (const arm of [u.armL, u.armR]) { arm.rotation.x = mix(mix(-2.9, -0.35, hit), arm.rotation.x, rec); if (arm.userData.fore) arm.userData.fore.rotation.x = mix(-0.1, arm.userData.fore.rotation.x, rec); }

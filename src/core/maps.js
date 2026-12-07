@@ -79,10 +79,8 @@ const DEFS = {
 		name: '동굴', theme: { sky: [0x06070a, 0x0c0e14, 0x14161c], fog: 0x1a1a24, fogDensity: 0.009, sun: 0xa8b8e0, sunPos: [0, 30, 0],
 			sunPower: 2.4, hemi: [0x9aa6c8, 0x4a3e34, 1.8], accent: 0xff8a3a, floor: 'concrete', wall: 'concrete', crate: 'concrete', env: 0.8, scenery: 'cave',
 			floorTint: 0x4a4038, tints: { crate: 0x5a5148, barrier: 0x6a5a44, pillar: 0x6a6258, step: 0x5a5148, platform: 0x4a4440, wall: 0x3a342e } },
-		// 큰 괴물이 돌아다닐 넓은 중앙 + 바위 기둥과 낮은 바위
-		half: [B(-13, -10, 5, 1.5, 4, 0, 'crate'), B(13, -10, 5, 1.5, 4, 0, 'crate'), B(-7, -17, 2.6, 6, 2.6, 0, 'pillar'), B(7, -17, 2.6, 6, 2.6, 0, 'pillar'),
-			B(-17, -16, 4, 2.4, 4, 0, 'crate'), B(17, -16, 4, 2.4, 4, 0, 'crate'), B(0, -19, 6, 1.1, 1.5, 0, 'barrier')],
-		center: [B(-9, 0, 2.6, 6, 2.6, 0, 'pillar'), B(9, 0, 2.6, 6, 2.6, 0, 'pillar')],
+		// 박스 벽·기둥 없이 둥근 천연 동굴(CAVE). 경계는 투명 영역(caveZone), 모습은 engine/arena.js가 만든다.
+		cave: true, half: [], center: [],
 	},
 	vault: {
 		name: 'NEON VAULT', theme: { sky: [0x05030c, 0x1a0b33, 0x3a1466], fog: 0x1a0c33, fogDensity: 0.012, sun: 0xb8a0ff, sunPos: [0, 26, 8],
@@ -126,10 +124,26 @@ function buildTerrainMap(id, def) {
 	return { id, name: def.name, theme: def.theme, hx: 160, hz: 160, colliders, solids, spawns: d.spawns, waypoints: d.waypoints, terrain: true };
 }
 
+// 동굴: 바닥은 둥근 사각형(초타원 |x/ax|^4 + |z/az|^4 ≤ 1), 천장은 같은 모양의 돔(높이 roof).
+export const CAVE = { ax: 30, az: 36, roof: 24, shell: 2.5 };
+const sup = (x, z, ax, az) => (x / ax) ** 4 + (z / az) ** 4;
+export const caveZone = (x, z) => sup(x, z, CAVE.ax, CAVE.az) <= 1;
+// 천장 높이(벽 쪽으로 갈수록 낮아져 바닥과 이어진다)
+export function caveRoof(x, z) { const A = CAVE.ax + CAVE.shell, B = CAVE.az + CAVE.shell, s = sup(x, z, A, B); return s >= 1 ? 0 : CAVE.roof * (1 - s) ** 0.25; }
+function buildCaveMap(id, def) {
+	const { ax, az } = CAVE, floor = { minX: -ax - 4, maxX: ax + 4, minY: -1, maxY: 0, minZ: -az - 4, maxZ: az + 4 };
+	const solids = [], colliders = [floor];
+	for (const a of [colliders, solids]) a.zone = caveZone;
+	const spawns = [{ x: 0, z: -24 }, { x: -14, z: -23 }, { x: 14, z: -23 }, { x: 0, z: 24 }, { x: -14, z: 23 }, { x: 14, z: 23 }], waypoints = [];
+	for (let x = -ax + 2; x <= ax - 2; x += 3) for (let z = -az + 2; z <= az - 2; z += 3) if (sup(x, z, ax - 1.5, az - 1.5) <= 1) waypoints.push({ x, z });
+	return { id, name: def.name, theme: def.theme, hx: ax, hz: az, colliders, solids, spawns, waypoints, cave: true };
+}
+
 export function buildMap(id) {
 	const def = DEFS[id];
 	if (!def) throw new Error('unknown map ' + id);
 	if (def.terrain) return buildTerrainMap(id, def);
+	if (def.cave) return buildCaveMap(id, def);
 	const props = [...mirror(def.half), ...def.center];
 	const spawns = [{ x: 0, z: -24 }, { x: -14, z: -23 }, { x: 14, z: -23 }, { x: 0, z: 24 }, { x: -14, z: 23 }, { x: 14, z: 23 }];
 	return assemble(id, def.name, def.theme, props, spawns);

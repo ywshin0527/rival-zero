@@ -2,12 +2,27 @@ import * as THREE from 'three';
 import { surface, boxGeometry, emissive } from './materials.js';
 import { buildMountainScape } from './mountainscape.js';
 import { texturize } from './forest.js';
+import { CAVE, caveRoof } from '../core/maps.js';
 
 const BASE = import.meta.env?.BASE_URL ?? './';
 // 동굴 사진 텍스처(줄무늬 지층·종유석): 벽·천장·바닥·바위에 그대로 입힌다.
 function caveMaterial(tint = 0xffffff, rep = [3, 2]) {
 	const tex = new THREE.TextureLoader().load(`${BASE}textures/mountain/cave.jpg`);
 	return texturize(new THREE.MeshStandardMaterial({ color: tint, roughness: 0.95 }), tex, 1, rep, true);
+}
+
+// 곡면 동굴 껍질·바닥용: 월드 좌표로 세 방향 투영해 섞는다(UV 늘어짐·소용돌이 없이 지층 무늬가 이어진다)
+function caveTriplanar(tint = 0xffffff, scale = 1 / 14, side = THREE.FrontSide) {
+	const tex = new THREE.TextureLoader().load(`${BASE}textures/mountain/cave.jpg`); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+	const m = new THREE.MeshStandardMaterial({ color: tint, roughness: 0.95, side });
+	m.onBeforeCompile = sh => {
+		sh.uniforms.triTex = { value: tex };
+		sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTW; varying vec3 vTN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTW = (modelMatrix * vec4(position, 1.0)).xyz; vTN = normalize(mat3(modelMatrix) * normal);');
+		sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D triTex; varying vec3 vTW; varying vec3 vTN;')
+			.replace('#include <map_fragment>', `{ vec3 w = pow(abs(vTN), vec3(4.0)); w /= (w.x + w.y + w.z); vec3 p = vTW * ${scale.toFixed(5)};
+				vec3 c = texture2D(triTex, p.zy * vec2(1.0, 1.6)).rgb * w.x + texture2D(triTex, p.xz).rgb * w.y + texture2D(triTex, p.xy * vec2(1.0, 1.6)).rgb * w.z; diffuseColor.rgb *= c; }`);
+	};
+	return m;
 }
 
 function skyDome(colors) {
@@ -43,29 +58,53 @@ function addMountains(group, map) {
 	}
 }
 
-// 동굴: 바위 천장 + 종유석 + 벽 쪽 횃불(주황 점광원). 난수 고정.
-function addCave(group, map, t) {
+// 동굴: 박스 벽 없이 하나로 이어진 바위 껍질(벽이 곡면으로 휘어 올라 돔 천장이 된다) + 종유석·석순·바위 더미 + 횃불.
+// 모양은 core/maps.js의 CAVE(초타원 바닥, caveRoof). 플레이어는 투명 영역(caveZone)까지만 가고, 그 바깥 틈은 바위·석순이 채운다.
+function addCave(group) {
 	let seed = 13; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-	const rock = caveMaterial(0xcfc6bc, [3, 2]), pale = new THREE.MeshStandardMaterial({ color: 0xcfc8b8, roughness: 0.5 });
-	const roof = new THREE.Mesh(new THREE.BoxGeometry(map.hx * 2 + 4, 1, map.hz * 2 + 4), rock); roof.position.set(0, 12.5, 0); group.add(roof);
-	// 종유석(천장에서 내려옴) + 물방울 줄기 + 석순(바닥에서 솟음, 벽 쪽에만) — 사진의 동굴처럼
-	for (let i = 0; i < 70; i++) {
-		const h = 1.2 + rnd() * 4.2, c = new THREE.Mesh(new THREE.ConeGeometry(0.2 + rnd() * 0.5, h, 7), rock);
-		c.position.set((rnd() - 0.5) * map.hx * 2, 12 - h / 2, (rnd() - 0.5) * map.hz * 2); c.rotation.x = Math.PI; group.add(c);
+	const { ax, az, roof, shell } = CAVE, A = ax + shell, Bz = az + shell;
+	const rock = caveMaterial(0xcfc6bc, [1, 1]), pale = new THREE.MeshStandardMaterial({ color: 0xcfc8b8, roughness: 0.5 });
+	// 바위 껍질: 구의 방향마다 초타원체 위 점으로 옮기고, 지층 줄무늬·울퉁불퉁한 굴곡을 바깥쪽으로만 더한다
+	const g = new THREE.SphereGeometry(1, 160, 80), p = g.attributes.position, uv = g.attributes.uv;
+	for (let i = 0; i < p.count; i++) {
+		const dx = p.getX(i), dy = p.getY(i), dz = p.getZ(i);
+		const r = ((Math.abs(dx) / A) ** 4 + (Math.abs(dy) / roof) ** 4 + (Math.abs(dz) / Bz) ** 4) ** -0.25;
+		let x = dx * r, y = Math.max(-0.4, dy * r), z = dz * r;
+		const n = 0.9 + 0.8 * Math.sin(x * 0.45 + z * 0.3) * Math.cos(y * 0.6 - x * 0.2) + 0.45 * Math.sin(x * 1.3 - y * 0.9 + z * 1.1) + 0.3 * Math.sin(y * 2.4 + Math.sin(x * 0.3) * 2);
+		const h = Math.hypot(x, z) || 1, wall = 1 - Math.min(1, y / roof);
+		x += (x / h) * n * wall * 1.6; z += (z / h) * n * wall * 1.6; y += n * (1 - wall) * 1.2 + (y > 0 ? 0 : 0);
+		p.setXYZ(i, x, y, z);
+		const ang = Math.atan2(z, x); uv.setXY(i, ang * (A + Bz) / 2 / 14, y / 9 + (1 - wall) * Math.hypot(x, z) / 12);
 	}
-	for (let i = 0; i < 90; i++) { const h = 0.8 + rnd() * 2.6, d = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, h, 4), pale); d.position.set((rnd() - 0.5) * map.hx * 2, 12 - h / 2 - 0.3, (rnd() - 0.5) * map.hz * 2); group.add(d); }
-	for (let i = 0; i < 34; i++) {
-		const side = i % 2 ? 1 : -1, x = side * (map.hx - 1.5 - rnd() * 4.5), z = (rnd() - 0.5) * (map.hz * 2 - 4), h = 0.6 + rnd() * 2.2;
-		const m = new THREE.Mesh(new THREE.ConeGeometry(0.16 + rnd() * 0.32, h, 7), i % 3 ? rock : pale); m.position.set(x, h / 2, z); m.castShadow = true; group.add(m);
-		if (i % 4 === 0) { const b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.7 + rnd() * 0.8, 0), rock); b.position.set(x + (rnd() - 0.5), 0.3, z + (rnd() - 0.5)); b.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); group.add(b); }
+	g.computeVertexNormals();
+	const shellM = caveTriplanar(0xd8cfc4, 1 / 14, THREE.BackSide);
+	const cave = new THREE.Mesh(g, shellM); cave.receiveShadow = true; group.add(cave);
+	const inside = (x, z, m) => (x / (ax + m)) ** 4 + (z / (az + m)) ** 4 <= 1;
+	// 종유석(천장에서 내려옴) + 물방울 줄기
+	for (let i = 0; i < 140; i++) {
+		const x = (rnd() - 0.5) * A * 2, z = (rnd() - 0.5) * Bz * 2; if (!inside(x, z, 0)) continue;
+		const top = caveRoof(x, z), h = 1.5 + rnd() * (top > 12 ? 6 : 3), c = new THREE.Mesh(new THREE.ConeGeometry(0.3 + rnd() * 0.8, h, 7), rock);
+		c.position.set(x, top - h / 2 + 0.6, z); c.rotation.x = Math.PI; group.add(c);
 	}
-	{ const lamp = new THREE.PointLight(0xdfeaff, 70, 30, 1.7); lamp.position.set(-map.hx + 3, 1.3, 8); group.add(lamp); const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })); bulb.position.copy(lamp.position); group.add(bulb); } // 사진 속 하얀 조명
-	const flame = emissive(0xffa040, 2.2);
-	for (const [x, z] of [[-map.hx + 1.2, -14], [-map.hx + 1.2, 14], [map.hx - 1.2, -14], [map.hx - 1.2, 14], [0, -map.hz + 1.2], [0, map.hz - 1.2]]) {
-		const torch = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.06, 0.9, 6), new THREE.MeshStandardMaterial({ color: 0x4a3220, roughness: 1 })); torch.position.set(x, 2.2, z); group.add(torch);
-		const f = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), flame); f.position.set(x, 2.85, z); f.scale.y = 1.5; group.add(f);
-		const l = new THREE.PointLight(0xff9040, 28, 20, 1.8); l.position.set(x, 3.0, z); group.add(l);
+	for (let i = 0; i < 120; i++) { const x = (rnd() - 0.5) * A * 2, z = (rnd() - 0.5) * Bz * 2; if (!inside(x, z, -2)) continue; const top = caveRoof(x, z), h = 1 + rnd() * 3.5, d = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, h, 4), pale); d.position.set(x, top - h / 2 - 0.8, z); group.add(d); }
+	// 벽 아래 틈(영역 밖)을 채우는 석순·바위 더미 — 투명 벽이 자연스러운 바위 경계로 보이게
+	for (let i = 0; i < 150; i++) {
+		const a = rnd() * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), k = (Math.abs(ca) ** 4 + Math.abs(sa) ** 4) ** -0.25, off = 0.4 + rnd() * 2.6;
+		const x = ca * k * (ax + off), z = sa * k * (az + off);
+		if (i % 3) { const h = 1 + rnd() * 4.5, m = new THREE.Mesh(new THREE.ConeGeometry(0.35 + rnd() * 0.7, h, 7), i % 5 ? rock : pale); m.position.set(x, h / 2 - 0.1, z); m.castShadow = true; group.add(m); }
+		else { const b = new THREE.Mesh(new THREE.DodecahedronGeometry(1 + rnd() * 1.6, 1), rock); b.position.set(x, 0.3, z); b.scale.y = 0.6 + rnd() * 0.5; b.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); b.castShadow = true; group.add(b); }
 	}
+	// 바닥 가운데의 작은 석순 몇 개(낮아서 걸리지 않는 장식)
+	for (let i = 0; i < 10; i++) { const x = (rnd() - 0.5) * ax * 1.6, z = (rnd() - 0.5) * az * 1.4, h = 0.2 + rnd() * 0.5, m = new THREE.Mesh(new THREE.ConeGeometry(0.12 + rnd() * 0.15, h, 6), rock); m.position.set(x, h / 2, z); group.add(m); }
+	{ const lamp = new THREE.PointLight(0xdfeaff, 140, 40, 1.6); lamp.position.set(-ax + 2, 2, 10); group.add(lamp); const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })); bulb.position.copy(lamp.position); group.add(bulb); } // 사진 속 하얀 조명
+	const flame = emissive(0xffa040, 2.2), wood = new THREE.MeshStandardMaterial({ color: 0x4a3220, roughness: 1 });
+	for (let i = 0; i < 8; i++) { // 벽 둘레 횃불
+		const a = (i + 0.5) / 8 * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), k = (Math.abs(ca) ** 4 + Math.abs(sa) ** 4) ** -0.25, x = ca * k * (ax + 0.3), z = sa * k * (az + 0.3);
+		const torch = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.07, 1.6, 6), wood); torch.position.set(x, 0.8, z); group.add(torch);
+		const f = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), flame); f.position.set(x, 1.85, z); f.scale.y = 1.5; group.add(f);
+		const l = new THREE.PointLight(0xff9040, 60, 30, 1.6); l.position.set(x * 0.95, 2.6, z * 0.95); group.add(l);
+	}
+	const top = new THREE.PointLight(0x9ab0e0, 120, 60, 1.4); top.position.set(0, roof - 3, 0); group.add(top); // 천장 틈으로 드는 희미한 빛
 }
 
 export function buildArena(scene, map) {
@@ -90,6 +129,13 @@ export function buildArena(scene, map) {
 		sc.left = -48; sc.right = 48; sc.top = 48; sc.bottom = -48; sc.far = 260; sun.shadow.bias = -0.0006; scene.add(sun.target);
 		const scape = buildMountainScape(group, sun);
 		return { group, meshes: [], update(dt) { const cam = scene.userData.camera; if (cam) { sky.position.copy(cam.position); scape.update(cam, dt); } }, dispose() { scene.remove(group); scene.remove(sun.target); group.traverse(o => { o.geometry?.dispose(); }); } };
+	}
+
+	if (map.cave) { // 동굴: 박스 벽·네온 장식 없이 바위 껍질만
+		sun.castShadow = false; sun.intensity *= 0.35;
+		const floor = new THREE.Mesh(boxGeometry(map.hx * 2 + 14, 1, map.hz * 2 + 14, 4), caveTriplanar(0x8a847c, 1 / 9)); floor.position.set(0, -0.5, 0); floor.receiveShadow = true; group.add(floor);
+		addCave(group);
+		return { group, meshes: [], update() {}, dispose() { scene.remove(group); group.traverse(o => { o.geometry?.dispose(); }); } };
 	}
 
 	// 바닥 (큰 평면, 타일 UV)
@@ -137,7 +183,6 @@ export function buildArena(scene, map) {
 	}
 
 	if (t.scenery === 'mountain') addMountains(group, map);
-	if (t.scenery === 'cave') addCave(group, map, t);
 
 	// 떠다니는 먼지 입자
 	const n = 260, pos = new Float32Array(n * 3);

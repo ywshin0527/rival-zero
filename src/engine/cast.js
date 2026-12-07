@@ -144,8 +144,8 @@ function furBlob(r, sx, sy, sz, tufts, mat, seed = 1) {
 	for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = 1 + 0.07 * Math.sin(x * 23 + y * 17) * Math.cos(z * 19 - y * 11) + 0.04 * Math.sin(x * 51 + z * 43); p.setXYZ(i, x * n * sx, y * n * sy - (y < 0 ? 0 : 0), z * n * sz); }
 	g.computeVertexNormals();
 	const grp = new THREE.Group(), body = new THREE.Mesh(g, mat); body.castShadow = true; grp.add(body);
-	const cone = new THREE.ConeGeometry(r * 0.17, r * 0.36, 6), parts = [];
-	for (let i = 0; i < tufts; i++) {
+	const cone = new THREE.ConeGeometry(r * 0.1, r * 0.26, 5), parts = [];
+	for (let i = 0; i < tufts * 2; i++) {
 		const u = rnd() * 2 - 1, a = rnd() * 6.28, q = Math.sqrt(1 - u * u), dir = new THREE.Vector3(q * Math.cos(a), u, q * Math.sin(a)), pos = dir.clone().multiply(new THREE.Vector3(r * sx, r * sy, r * sz)).multiplyScalar(0.88);
 		const out = dir.clone(); out.y -= 2.2; out.normalize(); // 털은 몸에 붙어 아래로 처진다(가시처럼 튀지 않게)
 		const c = cone.clone(); c.scale(1, 1, 0.45); c.translate(0, -r * 0.18, 0); c.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), out)); c.translate(pos.x, pos.y, pos.z); parts.push(c);
@@ -156,7 +156,7 @@ function furBlob(r, sx, sy, sz, tufts, mat, seed = 1) {
 export function createMonster(opts = {}) {
 	const k = opts.scale ?? 3.0, root = new THREE.Group();
 	const fur = new THREE.MeshStandardMaterial({ color: 0xffffff, map: furTex(), roughness: 0.95 });
-	const skin = new THREE.MeshStandardMaterial({ color: 0x4a5462, roughness: 0.7 }), dark = new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.6 });
+	const skin = new THREE.MeshStandardMaterial({ color: 0x3c3d40, roughness: 0.7 }), dark = new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.6 });
 	const tooth = new THREE.MeshStandardMaterial({ color: 0xf2ead8, roughness: 0.35 }), eyeM = new THREE.MeshStandardMaterial({ color: 0x220800, emissive: 0xffa020, emissiveIntensity: 2.6 });
 	const add = (o, x, y, z, parent = root) => { o.position.set(x, y, z); parent.add(o); return o; };
 	const mesh = (g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = true; return o; };

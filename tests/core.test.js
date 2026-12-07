@@ -4,7 +4,7 @@ import { WEAPONS, SKINS, applyBalance, balanceLive, PATCH_AT } from '../src/core
 applyBalance(true); // 테스트는 패치가 적용된 수치를 기준으로 한다
 import { DAILY_MISSIONS, explosionDamage, meleeHit, reflectVelocity, stepProjectile, RULES, damageFor, currentSpread, roundOutcome, matchWinner, rankFor, matchReward, botProfile } from '../src/core/rules.js';
 import { moveBody, rayBox, rayBoxes, hitboxes, hasLineOfSight, makeBox } from '../src/core/collision.js';
-import { buildMap, MAP_IDS } from '../src/core/maps.js';
+import { buildMap, MAP_IDS, caveRoof } from '../src/core/maps.js';
 import { CHAPTERS, CAST, COMING_CHAPTERS, TOTAL_CHAPTERS } from '../src/core/story.js';
 import { defaultSave, applyResult, buySkin, buyWeapon, equipSkin, loadSave, equipWeapon, loadoutList, isUnlocked, rollDaily, dailyStatus } from '../src/core/progress.js';
 
@@ -109,8 +109,9 @@ test('스토리 데이터 참조 검증', () => {
 	const dd = CHAPTERS.filter(c => c.fight).map(c => c.fight.foe.difficulty); assert.ok(dd.every((d, i) => i === 0 || d > dd[i - 1])); // 챕터가 갈수록 어려워진다(카타나 쉬움 → 보안요원 → 보스)
 	const f2 = CHAPTERS[1].fight; assert.equal(f2.squad.length + 1, 5); assert.ok(f2.counter && f2.ally); // 보안요원 5명 동시
 	assert.ok(f2.squad.some(q => q.high && q.stationary && q.post.off > 5)); // 산비탈 위 사수(길 안쪽 = 더 높은 곳)
-	const f3 = CHAPTERS[2].fight; assert.ok(f3.dash && f3.ally && f3.foe.stationary && f3.foe.slam.windup > 1); // 대시·동료·제자리 내려치기
-	assert.ok(f3.foe.hp < 500 && f3.foe.scale >= 2.5 && WEAPONS[f3.foe.weapon].category === 'npc');
+	const f3 = CHAPTERS[2].fight; assert.ok(f3.dash && f3.ally && f3.foe.punch.windup > 1 && f3.foe.punch.lock < f3.foe.punch.windup); // 대시·동료·느린 펀치(마지막에 조준 고정)
+	assert.ok(f3.foe.punch.radius < RULES.dashSpeed * RULES.dashTime); // 원 한가운데서도 대시 한 번이면 빠져나간다
+	assert.ok(f3.foe.hp < 500 && f3.foe.scale >= 5 && WEAPONS[f3.foe.weapon].category === 'npc');
 	for (const c of CHAPTERS.filter(x => x.fight)) for (const q of [c.fight.foe, ...(c.fight.squad ?? [])]) assert.ok(WEAPONS[q.weapon], q.weapon);
 	assert.ok(!CHAPTERS[3].fight && CHAPTERS[3].intro.some(l => l.act === '친구:robot') && CHAPTERS[3].intro.some(l => l.act === '친구:fall')); // 챕터 4: 전투 없는 컷신
 });
@@ -519,4 +520,13 @@ test('봇 난이도: 소수 난이도는 이웃 단계 사이를 보간', async 
 	const a = botProfile(1), b = botProfile(1.5), c = botProfile(2);
 	assert.ok(b.reaction < a.reaction && b.reaction > c.reaction && b.aimError < a.aimError && b.aimError > c.aimError);
 	assert.deepEqual(botProfile(2), botProfile(2.0));
+});
+
+test('동굴 맵: 박스 벽 없이 둥근 투명 경계, 걸어서 벽까지 가면 멈춘다', () => {
+	const m = buildMap('cave'); assert.equal(m.solids.length, 0); assert.ok(m.cave && m.colliders.zone);
+	for (const s of m.spawns) assert.ok(m.colliders.zone(s.x, s.z));
+	const b = { pos: { x: 0, y: 0, z: 0 }, vel: { x: 7, y: 0, z: 0 }, onGround: true };
+	for (let i = 0; i < 600; i++) { b.vel.x = 7; moveBody(b, 1 / 60, m.colliders); }
+	assert.ok(b.pos.x > 25 && b.pos.x <= 30.01 && m.colliders.zone(b.pos.x, b.pos.z));
+	assert.ok(caveRoof(0, 0) > 20 && caveRoof(29, 0) < caveRoof(0, 0)); // 가운데가 가장 높은 돔
 });

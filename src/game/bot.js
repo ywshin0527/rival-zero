@@ -22,7 +22,7 @@ export class Bot {
 		this.hp = this.maxHp; this.alive = true; this.yaw = spawn.yaw ?? (faceZ > 0 ? Math.PI : 0); this.pitch = 0;
 		this.ammo = this.weapon.mag; this.reloadT = 0; this.fireCd = 0.8; this.burst = 0; this.burstPause = 0.5;
 		this.seeT = 0; this.lastKnown = null; this.strafeDir = Math.random() < 0.5 ? -1 : 1; this.strafeT = 1; this.goal = null; this.stuckT = 0; this.lastPos = { x: spawn.x, z: spawn.z };
-		this.jumpCd = 0; this.dodgeT = 0; this.stunT = 0; this.windupT = 0;
+		this.jumpCd = 0; this.dodgeT = 0; this.stunT = 0; this.windupT = 0; this.lunge = null; this.punchAt = null;
 	}
 
 	// 라운드마다 난이도 조정(스토리 foe.ramp): { difficulty, meleeCd }
@@ -64,7 +64,7 @@ export class Bot {
 				const nx = dx / dist, nz = dz / dist, pref = PREF_DIST[this.weapon.type] ?? 12;
 				this.strafeT -= dt;
 				if (this.strafeT <= 0) { this.strafeDir *= Math.random() < 0.6 ? -1 : 1; this.strafeT = 0.5 + Math.random() * 1.1; }
-				const melee = !!this.weapon.melee, range = melee ? (dist > pref ? 1 : 0) : dist > pref + 2 ? 1 : dist < pref - 3 ? -1 : 0;
+				const melee = !!this.weapon.melee, range = melee ? (dist > (this.cfg.punch ? this.cfg.punch.reach * 0.6 : pref) ? 1 : 0) : dist > pref + 2 ? 1 : dist < pref - 3 ? -1 : 0;
 				const sniper = this.weapon.type === 'sniper' || melee;
 				mx = nx * range + -nz * this.strafeDir * this.p.strafe * (sniper ? 0.2 : 1);
 				mz = nz * range + nx * this.strafeDir * this.p.strafe * (sniper ? 0.2 : 1);
@@ -75,13 +75,14 @@ export class Bot {
 				else { mx = dx / d; mz = dz / d; }
 			}
 		}
-		if (this.cfg.stationary) { mx = mz = 0; }
+		if (this.cfg.stationary || this.windupT > 0) { mx = mz = 0; }
 		const ml = Math.hypot(mx, mz);
 		if (ml > 0) { mx /= ml; mz /= ml; }
-		const sp = RULES.walkSpeed * this.p.speedMult * this.weapon.moveMult * 0.9;
+		const sp = RULES.walkSpeed * this.p.speedMult * this.weapon.moveMult * (this.cfg.moveMult ?? 1) * 0.9;
 		const accel = 40 * dt;
 		this.vel.x += (mx * sp - this.vel.x) * Math.min(1, accel / sp * 2);
 		this.vel.z += (mz * sp - this.vel.z) * Math.min(1, accel / sp * 2);
+		if (this.lunge) { this.vel.x = this.lunge.x; this.vel.z = this.lunge.z; if ((this.lunge.t -= dt) <= 0) this.lunge = null; } // 주먹 내지르며 덮치기
 		if (!this.cfg.stationary) this.vel.y -= RULES.gravity * dt;
 		this.jumpCd -= dt;
 		if (!this.cfg.stationary) moveBody(this, dt, map.colliders);
@@ -95,13 +96,26 @@ export class Bot {
 
 		// 사격
 		this.fireCd -= dt; this.burstPause -= dt;
-		if (this.weapon.melee && this.cfg.slam) { // 괴물: 제자리에서 주먹을 들어 올렸다가(예고) 쾅 내려친다
-			const sl = this.cfg.slam;
-			if (this.windupT > 0) { this.windupT -= dt; if (this.windupT > 0) return null; this.fireCd = this.weapon.interval; return { melee: true, slam: true, reach: sl.radius - 0.3, dmg: Math.round(this.weapon.damage * this.p.dmgMult), weapon: this.weapon }; }
-			const d = Math.hypot(target.pos.x - this.pos.x, target.pos.z - this.pos.z);
-			if (!canAct || !sees || this.fireCd > 0 || d > sl.trigger) return null;
-			this.windupT = sl.windup;
-			return { telegraph: { x: this.pos.x, z: this.pos.z, r: sl.radius, t: sl.windup } };
+		if (this.weapon.melee && this.cfg.punch) { // 괴물: 주먹을 뒤로 젖히며(예고) 내 쪽 바닥을 따라오다가, 마지막 순간 고정하고 내지른다
+			const pc = this.cfg.punch, d = Math.hypot(target.pos.x - this.pos.x, target.pos.z - this.pos.z);
+			if (this.windupT > 0) {
+				this.windupT -= dt;
+				if (this.windupT > pc.lock) { // 조준점이 플레이어를 따라온다(사거리 안으로 제한)
+					const k = Math.min(d, pc.reach) / (d || 1), wx = this.pos.x + (target.pos.x - this.pos.x) * k, wz = this.pos.z + (target.pos.z - this.pos.z) * k;
+					const ex = wx - this.punchAt.x, ez = wz - this.punchAt.z, el = Math.hypot(ex, ez), st = pc.follow * dt;
+					if (el > st) { this.punchAt.x += ex / el * st; this.punchAt.z += ez / el * st; } else { this.punchAt.x = wx; this.punchAt.z = wz; }
+					this.yaw = Math.atan2(-(this.punchAt.x - this.pos.x), -(this.punchAt.z - this.pos.z));
+				}
+				if (this.windupT > 0) return null;
+				this.fireCd = this.weapon.interval;
+				const lx = this.punchAt.x - this.pos.x, lz = this.punchAt.z - this.pos.z, ll = Math.hypot(lx, lz), step = Math.max(0, ll - pc.arm); // 팔이 안 닿으면 한 걸음 덮친다
+				if (step > 0) this.lunge = { x: lx / ll * step / pc.lungeT, z: lz / ll * step / pc.lungeT, t: pc.lungeT };
+				return { melee: true, punch: true, at: { ...this.punchAt }, r: pc.radius, dmg: Math.round(this.weapon.damage * this.p.dmgMult), weapon: this.weapon };
+			}
+			if (!canAct || !sees || this.fireCd > 0 || d > pc.trigger) return null;
+			this.windupT = pc.windup;
+			const k = Math.min(d, pc.reach) / (d || 1); this.punchAt = { x: this.pos.x + (target.pos.x - this.pos.x) * k, z: this.pos.z + (target.pos.z - this.pos.z) * k };
+			return { telegraph: { x: this.punchAt.x, z: this.punchAt.z, r: pc.radius, t: pc.windup, follow: this } };
 		}
 		if (this.weapon.melee) { // 카타나: 붙어서 벤다 (사거리·간격은 무기 수치)
 			if (!canAct || !sees || this.seeT < this.p.reaction) return null;

@@ -21,11 +21,11 @@ export function createStoryCine(scene, spec = {}) {
 	const names = ['나', ...(spec.cast ?? []).filter(n => n !== '나')];
 	const M = MOODS[spec.mood] ?? MOODS.dawn, root = new THREE.Group(); scene.add(root);
 	const chars = {};
-	names.forEach(n => { const c = CAST[n]; if (!c) return; const m = c.id === 'monster' ? createMonster() : createPerson(c.id, { hold: spec.hold?.[n] }); root.add(m); chars[n] = { m, pos: new V3(), dead: false }; });
+	names.forEach(n => { const c = CAST[n]; if (!c) return; const m = c.id === 'monster' ? createMonster({ scale: c.scale }) : createPerson(c.id, { hold: spec.hold?.[n] }); root.add(m); chars[n] = { m, pos: new V3(), dead: false, k: c.scale ?? 1 }; });
 	// 배치: 나는 앞쪽, 다른 사람들은 마주 보고 선다 (사람이 1명이면 가운데에서 마주 봄)
 	const others = names.slice(1).filter(n => chars[n]);
 	chars['나'].pos.set(X, 0, 4.2);
-	others.forEach((n, i) => chars[n].pos.set(X + (i - (others.length - 1) / 2) * 1.8, 0, 1.4));
+	others.forEach((n, i) => chars[n].pos.set(X + (i - (others.length - 1) / 2) * 1.8, 0, 1.4 - (chars[n].k - 1) * 1.1)); // 거대한 괴물은 뒤로 물려 세운다
 	const target = others.length ? chars[others[0]].pos : new V3(X, 0, -3);
 	for (const [n, c] of Object.entries(chars)) { c.m.position.copy(c.pos); c.m.rotation.y = n === '나' ? facing(c.pos, target) : facing(c.pos, chars['나'].pos); }
 	// 조명: 그림자를 만드는 키 스포트 + 림 + 하늘빛 필 + 카메라 보조광
@@ -45,14 +45,14 @@ export function createStoryCine(scene, spec = {}) {
 		const sp = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), glow); sp.position.set(0, -0.26, 0.03); fore.add(sp); arm.userData.spark = sp;
 		arm.rotation.z = -0.35; fore.rotation.x = -0.6; arm.userData.broken = true; // 팔이 축 늘어짐(애니메이션이 덮어쓰지 않게 표시)
 	}
-	const headOf = n => { const c = chars[n]; return c ? new V3(c.pos.x, 1.62, c.pos.z) : new V3(X, 1.6, 2); };
+	const headOf = n => { const c = chars[n]; return c ? new V3(c.pos.x, 1.62 * c.k * (c.k > 1 ? 0.88 : 1), c.pos.z) : new V3(X, 1.6, 2); };
 	const camFor = (kind, who, s) => {
 		if ((kind === 'cu' || kind === 'med') && chars[who]) {
 			const P = headOf(who), A = who === '나' ? target : chars['나'].pos;
 			const dir = new V3(A.x - P.x, 0, A.z - P.z).normalize(), side = new V3(-dir.z, 0, dir.x);
-			const D = kind === 'cu' ? lerp(1.9, 1.5, s) : lerp(3.2, 2.7, s);
-			const cp = P.clone().addScaledVector(dir, D).addScaledVector(side, kind === 'cu' ? 0.42 : 0.7); cp.y = P.y + (kind === 'cu' ? -0.03 : 0.04);
-			const look = P.clone(); look.y -= kind === 'cu' ? 0.03 : 0.16;
+			const K = chars[who].k, D = (kind === 'cu' ? lerp(1.9, 1.5, s) : lerp(3.2, 2.7, s)) * K;
+			const cp = P.clone().addScaledVector(dir, D).addScaledVector(side, (kind === 'cu' ? 0.42 : 0.7) * K); cp.y = K > 1 ? 1.4 : P.y + (kind === 'cu' ? -0.03 : 0.04); // 괴물은 사람 눈높이에서 올려다본다
+			const look = P.clone(); look.y -= (kind === 'cu' ? 0.03 : 0.16) * K;
 			return { p: cp.toArray(), l: look.toArray(), fov: kind === 'cu' ? 30 : 38 };
 		}
 		if (kind === 'establish') return { p: [X - lerp(18, 8, s), lerp(7, 3.2, s), lerp(14, 9, s)], l: [X, 1.6, 2.5], fov: 52 };

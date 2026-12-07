@@ -5,7 +5,7 @@ export const CAST = {
 	나: { id: 'me', tag: '주인공' },
 	친구: { id: 'friend', tag: '단짝 친구' },
 	보안요원: { id: 'guard', tag: '산 입구 보안요원' },
-	괴물: { id: 'monster', tag: '동굴의 중간보스' },
+	괴물: { id: 'monster', tag: '동굴의 중간보스', scale: 5.5 },
 };
 export const NARRATOR_NAMES = ['SYSTEM', '내레이션'];
 
@@ -72,8 +72,10 @@ export const CHAPTERS = [
 			{ who: '내레이션', text: "뒤를 돌아보니, 거대한 괴물이 우리를 내려다보고 있었다." },
 			{ who: '나', text: "도, 도망… 아니, 싸워야 해! 총을 들어! Q를 눌러 대시로 피할 수 있어!" },
 		],
-		fight: { mapId: 'cave', equip: 'vx7', toWin: 1, botToWin: 2, label: '괴물', counter: true, versus: '중간보스', ally: true, dash: true, playerSpawn: 'south', rule: 'Q 대시로 내려치기를 피하세요',
-			foe: { name: '괴물', cast: 'monster', weapon: 'smash', difficulty: 4, hp: 300, scale: 3.0, color: 0x5a4a48, stationary: true, post: { x: 0, z: -4 }, slam: { windup: 1.3, radius: 13, trigger: 20 } } },
+		fight: { mapId: 'cave', equip: 'vx7', toWin: 1, botToWin: 2, label: '괴물', counter: true, versus: '중간보스', ally: true, dash: true, playerSpawn: 'south', rule: '괴물이 주먹을 젖히면 Q(모바일 DASH)로 피하세요',
+			foe: { name: '괴물', cast: 'monster', weapon: 'smash', difficulty: 4, hp: 300, scale: 5.5, color: 0x5a4a48, moveMult: 0.5, post: { x: 0, z: -10 },
+				// 느린 펀치: windup초 동안 주먹을 젖히며 조준점(붉은 원)이 나를 follow m/s로 따라오다가 마지막 lock초에 고정 → 대시로 빠져나가야 한다
+				punch: { windup: 1.8, lock: 0.45, follow: 9, radius: 4.2, reach: 11, arm: 5, lungeT: 0.25, trigger: 14 } } },
 		outro: [
 			{ who: '내레이션', text: "괴물은 우리 총에도 좀처럼 끄떡하지 않았다. 피가 우리보다 훨씬 많았고, 무기는 없지만 몸 자체가 엄청나게 컸다." },
 			{ who: '친구', text: "멈추지 마! 계속 쏴!!!" },

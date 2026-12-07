@@ -17,6 +17,7 @@ export function createTouchControls(input, { onPause } = {}) {
 		<button id="t-jump" data-key="Space">JUMP</button>
 		<button id="t-slide" data-key="ShiftLeft">SLIDE</button>
 		<button id="t-reload" data-key="KeyR">R</button>
+		<button id="t-dash" class="hidden" data-key="KeyQ">DASH</button>
 		<div id="t-slots"></div>
 		<button id="t-pause">Ⅱ</button>`;
 	document.body.appendChild(root);
@@ -77,7 +78,10 @@ export function createTouchControls(input, { onPause } = {}) {
 	slots.addEventListener('pointerdown', e => { const b = e.target.closest('[data-slot]'); if (!b) return; stop(e); input.pressed.add('Digit' + (+b.dataset.slot + 1)); });
 
 	return {
-		slots(s) { const k = slotKey(s); if (k !== slotsKey) { slotsKey = k; slots.innerHTML = slotHtml(s, 'button'); } },
+		slots(s) {
+			const dash = $('t-dash'); dash.classList.toggle('hidden', !s.dash); // 대시는 스토리 보스전처럼 켜진 대결에서만
+			if (s.dash) { const cd = Math.max(0, s.dashCd ?? 0); dash.style.setProperty('--cd', `${(cd * 100).toFixed(0)}%`); dash.classList.toggle('cool', cd > 0); }
+			const k = slotKey(s); if (k !== slotsKey) { slotsKey = k; slots.innerHTML = slotHtml(s, 'button'); } },
 		show(v) {
 			root.classList.toggle('hidden', !v);
 			if (!v) { $('t-ads').classList.remove('active'); input.axis = null; input.mouse.left = input.mouse.right = false; joyId = lookId = null; knob.style.transform = ''; }
