@@ -5,7 +5,7 @@
 <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
-import { createForest, makeTrees, grassGeometry, rockGeometry } from '/src/engine/forest.js';
+import { createForest, makeTrees, grassGeometry, rockGeometry, texturize } from '/src/engine/forest.js';
 import { MOUNTAIN, terrainHeight, trailPoint, nearestTrail, caveSite } from '/src/core/mountain.js';
 
 const W = 1280, H = 720, q = new URLSearchParams(location.search), view = q.get('view') || 'over';
@@ -17,6 +17,8 @@ scene.add(new THREE.HemisphereLight(0xdfeaf6, 0x4a5a40, 1.5));
 const sun = new THREE.DirectionalLight(0xffe2b8, 2.6); sun.position.set(-120, 200, 140); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -190, right: 190, top: 190, bottom: -190, near: 1, far: 700 }); scene.add(sun);
 
+const TL = new THREE.TextureLoader(), T = {}; for (const n of ['dirt', 'pine', 'broad', 'rock']) T[n] = await TL.loadAsync(`/textures/mountain/${n}.jpg`);
+// (예전 절차적 땅 질감 — 사진 텍스처로 교체됨)
 // 땅 질감: 흙 알갱이·자갈·잔금·마른 풀 조각을 그린 타일 텍스처(절차적). 산길에만 입힌다.
 function dirtTexture() {
 	const S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d'); let sd = 3; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
@@ -31,23 +33,24 @@ function dirtTexture() {
 }
 const SEG = 520, SIZE = 760;
 const geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG); geo.rotateX(-Math.PI / 2);
-const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), trailA = new Float32Array(pos.count), c = new THREE.Color();
+const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), trailA = new Float32Array(pos.count), rockA = new Float32Array(pos.count), c = new THREE.Color();
 const grass = new THREE.Color(0x5e7d3e), grass2 = new THREE.Color(0x7a8a4a), rock = new THREE.Color(0x7a746a), snow = new THREE.Color(0xf2f6fa), dirt = new THREE.Color(0xa88a5e);
 for (let i = 0; i < pos.count; i++) {
 	const x = pos.getX(i), z = pos.getZ(i), y = terrainHeight(x, z); pos.setY(i, y);
 	const d = nearestTrail(x, z).d, hn = y / MOUNTAIN.peak;
 	c.copy(grass).lerp(grass2, Math.min(1, hn * 2)); c.lerp(rock, Math.min(1, Math.max(0, (hn - 0.35) / 0.35)));
 	c.lerp(snow, Math.min(1, Math.max(0, (hn - 0.82) / 0.14)));
-	const tw = 1 - Math.min(1, Math.max(0, (d - MOUNTAIN.trailWidth / 2 + 0.6) / 1.6)); c.lerp(dirt, tw); trailA[i] = tw;
+	const tw = 1 - Math.min(1, Math.max(0, (d - MOUNTAIN.trailWidth / 2 + 0.6) / 1.6)); c.lerp(dirt, tw); trailA[i] = tw; rockA[i] = Math.min(1, Math.max(0, (hn - 0.3) / 0.25)) * (1 - tw);
 	c.offsetHSL(0, 0, (Math.sin(x * 0.9) * Math.cos(z * 0.8)) * 0.015 + Math.sin(x * 0.21 + z * 0.33) * 0.03);
 	col.set([c.r, c.g, c.b], i * 3);
 }
-geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('aTrail', new THREE.BufferAttribute(trailA, 1)); geo.computeVertexNormals();
-const dirtTex = dirtTexture(), terrMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true });
+geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('aTrail', new THREE.BufferAttribute(trailA, 1)); geo.setAttribute('aRock', new THREE.BufferAttribute(rockA, 1)); geo.computeVertexNormals();
+T.dirt.wrapS = T.dirt.wrapT = THREE.RepeatWrapping; T.dirt.colorSpace = THREE.SRGBColorSpace; T.dirt.anisotropy = 8; T.rock.wrapS = T.rock.wrapT = THREE.RepeatWrapping; T.rock.colorSpace = THREE.SRGBColorSpace;
+const dirtTex = T.dirt, rockTex = T.rock, terrMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true });
 terrMat.onBeforeCompile = sh => {
-	sh.uniforms.dirtTex = { value: dirtTex };
-	sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTrail; varying float vTrail; varying vec2 vWXZ;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTrail = aTrail; vWXZ = position.xz;');
-	sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D dirtTex; varying float vTrail; varying vec2 vWXZ;').replace('#include <color_fragment>', '#include <color_fragment>\n{ vec3 dt = texture2D(dirtTex, vWXZ * 0.16).rgb * 0.62 + texture2D(dirtTex, vWXZ * 0.031 + 0.37).rgb * 0.38; diffuseColor.rgb = mix(diffuseColor.rgb, dt * 1.05, clamp(vTrail * 1.15, 0.0, 1.0)); }');
+	sh.uniforms.dirtTex = { value: dirtTex }; sh.uniforms.rockTex = { value: rockTex };
+	sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTrail; attribute float aRock; varying float vTrail; varying float vRock; varying vec2 vWXZ;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTrail = aTrail; vRock = aRock; vWXZ = position.xz;');
+	sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D dirtTex; uniform sampler2D rockTex; varying float vTrail; varying float vRock; varying vec2 vWXZ;').replace('#include <color_fragment>', '#include <color_fragment>\n{ vec3 dt = texture2D(dirtTex, vWXZ * 0.33).rgb * 0.6 + texture2D(dirtTex, vWXZ * 0.052 + 0.37).rgb * 0.4; vec3 rk = texture2D(rockTex, vWXZ * 0.11).rgb * 0.6 + texture2D(rockTex, vWXZ * 0.021).rgb * 0.4; float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, rk * 1.2, clamp(vRock, 0.0, 1.0)); diffuseColor.rgb = mix(diffuseColor.rgb, dt * 0.95, clamp(vTrail * 1.15, 0.0, 1.0)); }');
 };
 const terrain = new THREE.Mesh(geo, terrMat);
 terrain.receiveShadow = true; terrain.castShadow = true; scene.add(terrain);
@@ -64,13 +67,13 @@ const brd = makeTrees(700, r => {
 }, 'broad', 977);
 trees.push(...brd);
 const camPre = view === 'over' ? { x: -190, z: 215 } : view === 'map' ? { x: 0, z: 0 } : null;
-window.__forest = createForest(scene, trees, 80);
+window.__forest = createForest(scene, trees, 80, { pine: T.pine, broad: T.broad });
 const m4 = new THREE.Matrix4();
 
 // 산길 위·옆: 풀 덤불 + 크기가 다양한 돌(길 가장자리는 많이, 길 위에도 드문드문)
 const leafMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide });
 const tufts = new THREE.InstancedMesh(grassGeometry(false), leafMat, 6000), dry = new THREE.InstancedMesh(grassGeometry(true), leafMat, 6000); let gn = 0, dn = 0;
-const rockMat = new THREE.MeshStandardMaterial({ color: 0x8a847a, roughness: 1, flatShading: true });
+const rockMat = texturize(new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), T.rock, 1.9, [1, 1]);
 const rocks = new THREE.InstancedMesh(rockGeometry(1), rockMat, 1500); let rn = 0, tc = new THREE.Color();
 const addTuft = (x, z, sc) => {
 	const isDry = rnd() < 0.45, mesh = isDry ? dry : tufts; if ((isDry ? dn : gn) >= 6000) return;
