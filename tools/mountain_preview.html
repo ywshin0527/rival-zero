@@ -1,0 +1,107 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>mountain preview</title>
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { MOUNTAIN, terrainHeight, trailPoint, nearestTrail, caveSite } from '/src/core/mountain.js';
+
+const W = 1280, H = 720, q = new URLSearchParams(location.search), view = q.get('view') || 'over';
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.shadowMap.enabled = true; document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xa9c8e0); scene.fog = new THREE.Fog(0xb9ccd8, 220, 640);
+scene.add(new THREE.HemisphereLight(0xdfeaf6, 0x4a5a40, 1.5));
+const sun = new THREE.DirectionalLight(0xffe2b8, 2.6); sun.position.set(-120, 200, 140); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -190, right: 190, top: 190, bottom: -190, near: 1, far: 700 }); scene.add(sun);
+
+// 지형
+const SEG = 320, SIZE = 1000;
+const geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG); geo.rotateX(-Math.PI / 2);
+const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color();
+const grass = new THREE.Color(0x5e7d3e), grass2 = new THREE.Color(0x7a8a4a), rock = new THREE.Color(0x7a746a), snow = new THREE.Color(0xf2f6fa), dirt = new THREE.Color(0xa88a5e);
+for (let i = 0; i < pos.count; i++) {
+	const x = pos.getX(i), z = pos.getZ(i), y = terrainHeight(x, z); pos.setY(i, y);
+	const d = nearestTrail(x, z).d, hn = y / MOUNTAIN.peak;
+	c.copy(grass).lerp(grass2, Math.min(1, hn * 2)); c.lerp(rock, Math.min(1, Math.max(0, (hn - 0.35) / 0.35)));
+	c.lerp(snow, Math.min(1, Math.max(0, (hn - 0.82) / 0.14)));
+	const tw = 1 - Math.min(1, Math.max(0, (d - MOUNTAIN.trailWidth / 2 + 0.6) / 1.6)); c.lerp(dirt, tw);
+	c.offsetHSL(0, 0, (Math.sin(x * 0.9) * Math.cos(z * 0.8)) * 0.015);
+	col.set([c.r, c.g, c.b], i * 3);
+}
+geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
+const terrain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }));
+terrain.receiveShadow = true; terrain.castShadow = true; scene.add(terrain);
+
+// 소나무(산길에서 떨어진 낮은 곳)
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const trunkM = new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 1 }), leafM = new THREE.MeshStandardMaterial({ color: 0x2c5a34, roughness: 1, flatShading: true });
+const N = 700, trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.35, 2.4, 5), trunkM, N), leaves = new THREE.InstancedMesh(new THREE.ConeGeometry(2.1, 7, 6), leafM, N);
+let n = 0; const m4 = new THREE.Matrix4();
+while (n < N) {
+	const a = rnd() * 6.283, r = 20 + rnd() * (MOUNTAIN.baseR - 25), x = Math.cos(a) * r, z = Math.sin(a) * r, y = terrainHeight(x, z);
+	if (y > 62 || nearestTrail(x, z).d < MOUNTAIN.trailWidth / 2 + 3.5) continue;
+	const s = 0.8 + rnd() * 0.9;
+	m4.compose(new THREE.Vector3(x, y + 1.2 * s, z), new THREE.Quaternion(), new THREE.Vector3(s, s, s)); trunks.setMatrixAt(n, m4);
+	m4.compose(new THREE.Vector3(x, y + 5 * s, z), new THREE.Quaternion(), new THREE.Vector3(s, s, s)); leaves.setMatrixAt(n, m4); n++;
+}
+trunks.castShadow = leaves.castShadow = true; scene.add(trunks, leaves);
+
+// 산길 가장자리 돌(길 윤곽)
+const stoneM = new THREE.MeshStandardMaterial({ color: 0x8a847a, roughness: 1, flatShading: true });
+const stones = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.6, 0), stoneM, 700); let sn = 0;
+for (let i = 0; i < 360 && sn < 700; i++) for (const side of [-1, 1]) {
+	const p = trailPoint(i / 360), p2 = trailPoint(Math.min(1, i / 360 + 0.002)), tx = p2.x - p.x, tz = p2.z - p.z, L = Math.hypot(tx, tz) || 1;
+	const off = MOUNTAIN.trailWidth / 2 + 0.2 + rnd() * 0.6, x = p.x + (-tz / L) * off * side, z = p.z + (tx / L) * off * side;
+	if (rnd() < 0.55) continue;
+	const s = 0.5 + rnd() * 0.9; m4.compose(new THREE.Vector3(x, terrainHeight(x, z) + 0.2, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd() * 3, rnd() * 3, rnd() * 3)), new THREE.Vector3(s, s * 0.7, s)); stones.setMatrixAt(sn++, m4);
+}
+stones.count = sn; stones.castShadow = true; scene.add(stones);
+
+// 입구 문(남쪽 시작)
+const wood = new THREE.MeshStandardMaterial({ color: 0x6a4a2e, roughness: 1 });
+{ const p = trailPoint(0), g = new THREE.Group(), post = (x) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.8, 7, 0.8), wood); m.position.set(x, 3.5, 0); g.add(m); };
+	post(-5); post(5); const beam = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.8, 0.9), wood); beam.position.set(0, 7, 0); g.add(beam);
+	const sign = new THREE.Mesh(new THREE.BoxGeometry(6, 1.3, 0.3), new THREE.MeshStandardMaterial({ color: 0xd8c08a, roughness: 1 })); sign.position.set(0, 5.6, 0); g.add(sign);
+	g.position.set(p.x, p.y, p.z); const q2 = trailPoint(0.004); g.rotation.y = Math.atan2(-(q2.x - p.x), -(q2.z - p.z)) + Math.PI; scene.add(g); }
+
+// 동굴: 산비탈에 박힌 바위 아치 + 어두운 입구 + 횃불 2개
+const cave = caveSite(), cg = new THREE.Group(); cg.position.set(cave.x, cave.y, cave.z); cg.rotation.y = cave.facing; scene.add(cg);
+{ const rockM = new THREE.MeshStandardMaterial({ color: 0x625c54, roughness: 1, flatShading: true });
+	const mass = new THREE.Mesh(new THREE.IcosahedronGeometry(11, 1), rockM); mass.scale.set(1.2, 0.95, 0.9); mass.position.set(0, 6, -7); mass.castShadow = true; cg.add(mass);
+	const hole = new THREE.Mesh(new THREE.CircleGeometry(4.6, 24, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0x050505 })); hole.scale.set(1, 1.25, 1); hole.position.set(0, 0.2, 3.4); cg.add(hole);
+	for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.DodecahedronGeometry(2.3, 0), rockM); b.position.set(s * 5.6, 2.2, 3.4); b.rotation.set(s, 1, 0.4); b.castShadow = true; cg.add(b);
+		const t = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.08, 1.8, 6), wood); t.position.set(s * 7.5, 1.2, 6); cg.add(t);
+		const f = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffa040 })); f.position.set(s * 7.5, 2.4, 6); f.scale.y = 1.5; cg.add(f);
+		const l = new THREE.PointLight(0xff9040, 180, 30, 1.8); l.position.set(s * 7.5, 2.8, 6.5); cg.add(l); } }
+
+// 정상 깃발
+{ const top = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 12, 6), wood); top.position.set(0, MOUNTAIN.peak + 6, 0); scene.add(top);
+	const fl = new THREE.Mesh(new THREE.PlaneGeometry(6, 3.4), new THREE.MeshBasicMaterial({ color: 0xff5a4a, side: THREE.DoubleSide })); fl.position.set(3.1, MOUNTAIN.peak + 10, 0); scene.add(fl); }
+
+// 라벨
+function label(text, x, y, z, color = '#ffd84a', size = 1) {
+	const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const g = cv.getContext('2d');
+	g.fillStyle = 'rgba(10,12,16,0.78)'; g.fillRect(0, 0, 512, 128); g.strokeStyle = color; g.lineWidth = 6; g.strokeRect(3, 3, 506, 122);
+	g.fillStyle = color; g.font = 'bold 58px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 66);
+	const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false, fog: false })); sp.scale.set(44 * size, 11 * size, 1); sp.position.set(x, y, z); sp.renderOrder = 9; scene.add(sp);
+}
+const p0 = trailPoint(0), pc = trailPoint(MOUNTAIN.caveT);
+const big = view === 'over' || view === 'map', sz = view === 'map' ? 1.1 : view === 'over' ? 1 : 0;
+if (big) {
+	label('입구 (챕터 2 시작)', p0.x, p0.y + 16, p0.z, '#7affb0', sz);
+	label('챕터 2: 산길 전투', (p0.x + pc.x) / 2 * 0.0 + trailPoint(0.3).x, trailPoint(0.3).y + 22, trailPoint(0.3).z, '#7ad8ff', sz);
+	label('동굴 (챕터 3)', cave.x, cave.y + 24, cave.z, '#ffa04a', sz);
+	label('정상 100m', 0, MOUNTAIN.peak + 24, 0, '#ffffff', sz);
+}
+
+// 카메라
+let cam = new THREE.PerspectiveCamera(55, W / H, 0.5, 1500);
+if (view === 'over') { cam.position.set(-190, 95, 215); cam.lookAt(0, 42, 0); }
+else if (view === 'map') { cam = new THREE.OrthographicCamera(-175 * W / H, 175 * W / H, 175, -175, 1, 900); cam.position.set(0, 600, 0); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0); scene.fog.near = 5000; scene.fog.far = 6000; }
+else if (view === 'trail') { const p = trailPoint(0.5), n2 = trailPoint(0.56); cam.position.set(p.x, p.y + 1.7, p.z); cam.lookAt(n2.x, n2.y + 4, n2.z); }
+else if (view === 'cave') { const fx = Math.sin(cave.facing), fz = Math.cos(cave.facing), cx = cave.x + fx * 17, cz = cave.z + fz * 17; cam.position.set(cx, cave.y + 7, cz); cam.lookAt(cave.x + fx * 3, cave.y + 3.5, cave.z + fz * 3); }
+else if (view === 'summit') { const p = trailPoint(0.93); cam.position.set(p.x, p.y + 1.7, p.z); const t = trailPoint(1); cam.lookAt(t.x, t.y + 3, t.z); }
+renderer.render(scene, cam); window.__done = true;
+</script>
