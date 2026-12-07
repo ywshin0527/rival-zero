@@ -2,9 +2,10 @@
 <meta charset="utf-8">
 <title>mountain preview</title>
 <style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style>
-<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
+import { createForest, makeTrees, grassGeometry, rockGeometry } from '/src/engine/forest.js';
 import { MOUNTAIN, terrainHeight, trailPoint, nearestTrail, caveSite } from '/src/core/mountain.js';
 
 const W = 1280, H = 720, q = new URLSearchParams(location.search), view = q.get('view') || 'over';
@@ -34,30 +35,39 @@ geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexN
 const terrain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }));
 terrain.receiveShadow = true; terrain.castShadow = true; scene.add(terrain);
 
-// 소나무(산길에서 떨어진 낮은 곳)
+// 소나무 숲 1400그루: 가까우면 사실적 모델, 멀면 단순 모델(LOD). 산길 시점에서는 카메라 기준으로 나눈다.
 let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-const trunkM = new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 1 }), leafM = new THREE.MeshStandardMaterial({ color: 0x2c5a34, roughness: 1, flatShading: true });
-const N = 700, trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.35, 2.4, 5), trunkM, N), leaves = new THREE.InstancedMesh(new THREE.ConeGeometry(2.1, 7, 6), leafM, N);
-let n = 0; const m4 = new THREE.Matrix4();
-while (n < N) {
-	const a = rnd() * 6.283, r = 20 + rnd() * (MOUNTAIN.baseR - 25), x = Math.cos(a) * r, z = Math.sin(a) * r, y = terrainHeight(x, z);
-	if (y > 62 || nearestTrail(x, z).d < MOUNTAIN.trailWidth / 2 + 3.5) continue;
-	const s = 0.8 + rnd() * 0.9;
-	m4.compose(new THREE.Vector3(x, y + 1.2 * s, z), new THREE.Quaternion(), new THREE.Vector3(s, s, s)); trunks.setMatrixAt(n, m4);
-	m4.compose(new THREE.Vector3(x, y + 5 * s, z), new THREE.Quaternion(), new THREE.Vector3(s, s, s)); leaves.setMatrixAt(n, m4); n++;
-}
-trunks.castShadow = leaves.castShadow = true; scene.add(trunks, leaves);
+const trees = makeTrees(1400, r => {
+	const a = r() * 6.283, rr = 14 + r() * (MOUNTAIN.baseR + 40), x = Math.cos(a) * rr, z = Math.sin(a) * rr, y = terrainHeight(x, z);
+	if (y > 68 || nearestTrail(x, z).d < MOUNTAIN.trailWidth / 2 + 2.5) return null; return { x, y, z };
+});
+const camPre = view === 'over' ? { x: -190, z: 215 } : view === 'map' ? { x: 0, z: 0 } : null;
+window.__forest = createForest(scene, trees, 80);
+const m4 = new THREE.Matrix4();
 
-// 산길 가장자리 돌(길 윤곽)
-const stoneM = new THREE.MeshStandardMaterial({ color: 0x8a847a, roughness: 1, flatShading: true });
-const stones = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.6, 0), stoneM, 700); let sn = 0;
-for (let i = 0; i < 360 && sn < 700; i++) for (const side of [-1, 1]) {
-	const p = trailPoint(i / 360), p2 = trailPoint(Math.min(1, i / 360 + 0.002)), tx = p2.x - p.x, tz = p2.z - p.z, L = Math.hypot(tx, tz) || 1;
-	const off = MOUNTAIN.trailWidth / 2 + 0.2 + rnd() * 0.6, x = p.x + (-tz / L) * off * side, z = p.z + (tx / L) * off * side;
-	if (rnd() < 0.55) continue;
-	const s = 0.5 + rnd() * 0.9; m4.compose(new THREE.Vector3(x, terrainHeight(x, z) + 0.2, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd() * 3, rnd() * 3, rnd() * 3)), new THREE.Vector3(s, s * 0.7, s)); stones.setMatrixAt(sn++, m4);
+// 산길 위·옆: 풀 덤불 + 크기가 다양한 돌(길 가장자리는 많이, 길 위에도 드문드문)
+const tufts = new THREE.InstancedMesh(grassGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }), 5200); let gn = 0;
+const rockMat = new THREE.MeshStandardMaterial({ color: 0x8a847a, roughness: 1, flatShading: true });
+const rocks = new THREE.InstancedMesh(rockGeometry(1), rockMat, 1500); let rn = 0, tc = new THREE.Color();
+for (let i = 0; i < 1800; i++) {
+	const t = rnd(), p = trailPoint(t), p2 = trailPoint(Math.min(1, t + 0.002)), tx = p2.x - p.x, tz = p2.z - p.z, L = Math.hypot(tx, tz) || 1, side = rnd() < 0.5 ? -1 : 1;
+	const nx = -tz / L, nz = tx / L, hw = MOUNTAIN.trailWidth / 2;
+	// 돌: 가장자리 줄 + 길 위 흩어진 돌
+	for (let k = 0; k < 1 && rn < 1500; k++) {
+		const onTrail = rnd() < 0.3, off = onTrail ? (rnd() - 0.5) * (hw * 1.7) : hw + (rnd() - 0.2) * 2.2, x = p.x + nx * off * (onTrail ? 1 : side), z = p.z + nz * off * (onTrail ? 1 : side);
+		const big = rnd() < 0.1, sc = big ? 0.9 + rnd() * 1.1 : 0.12 + rnd() * 0.5;
+		m4.compose(new THREE.Vector3(x, terrainHeight(x, z) + sc * 0.25, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd() * 3, rnd() * 6, rnd() * 3)), new THREE.Vector3(sc * (1 + rnd() * 0.5), sc, sc * (1 + rnd() * 0.5))); rocks.setMatrixAt(rn, m4);
+		tc.setHSL(0.09, 0.08 + rnd() * 0.1, 0.32 + rnd() * 0.25); rocks.setColorAt(rn++, tc);
+	}
+	// 풀: 길 가장자리 경계 밖에 덩어리로, 길 위에도 드문드문
+	for (let k = 0; k < 3 && gn < 5200; k++) {
+		const off = rnd() < 0.15 ? (rnd() - 0.5) * hw * 1.6 : hw + 0.3 + rnd() * 3.2, x = p.x + nx * off * side + (rnd() - 0.5) * 0.8, z = p.z + nz * off * side + (rnd() - 0.5) * 0.8, sc = 0.7 + rnd() * 1.1;
+		m4.compose(new THREE.Vector3(x, terrainHeight(x, z) - 0.03, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rnd() * 6, 0)), new THREE.Vector3(sc, sc * (0.8 + rnd() * 0.6), sc)); tufts.setMatrixAt(gn++, m4);
+	}
 }
-stones.count = sn; stones.castShadow = true; scene.add(stones);
+// 산길 아닌 비탈에도 풀을 살짝(가까운 곳 느낌)
+for (let i = 0; i < 1200 && gn < 5200; i++) { const t = rnd(), p = trailPoint(t), a = rnd() * 6.28, d = 8 + rnd() * 30, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (nearestTrail(x, z).d < MOUNTAIN.trailWidth / 2 + 0.5) continue; m4.compose(new THREE.Vector3(x, terrainHeight(x, z) - 0.03, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rnd() * 6, 0)), new THREE.Vector3(1, 1, 1).multiplyScalar(0.8 + rnd())); tufts.setMatrixAt(gn++, m4); }
+tufts.count = gn; rocks.count = rn; tufts.receiveShadow = rocks.receiveShadow = true; rocks.castShadow = true; scene.add(tufts, rocks);
 
 // 입구 문(남쪽 시작)
 const wood = new THREE.MeshStandardMaterial({ color: 0x6a4a2e, roughness: 1 });
@@ -101,7 +111,8 @@ let cam = new THREE.PerspectiveCamera(55, W / H, 0.5, 1500);
 if (view === 'over') { cam.position.set(-190, 95, 215); cam.lookAt(0, 42, 0); }
 else if (view === 'map') { cam = new THREE.OrthographicCamera(-175 * W / H, 175 * W / H, 175, -175, 1, 900); cam.position.set(0, 600, 0); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0); scene.fog.near = 5000; scene.fog.far = 6000; }
 else if (view === 'trail') { const p = trailPoint(0.5), n2 = trailPoint(0.56); cam.position.set(p.x, p.y + 1.7, p.z); cam.lookAt(n2.x, n2.y + 4, n2.z); }
+else if (view === 'near') { const p = trailPoint(0.22), n2 = trailPoint(0.27); cam.position.set(p.x, p.y + 1.7, p.z); cam.lookAt(n2.x, n2.y + 5, n2.z); }
 else if (view === 'cave') { const fx = Math.sin(cave.facing), fz = Math.cos(cave.facing), cx = cave.x + fx * 17, cz = cave.z + fz * 17; cam.position.set(cx, cave.y + 7, cz); cam.lookAt(cave.x + fx * 3, cave.y + 3.5, cave.z + fz * 3); }
 else if (view === 'summit') { const p = trailPoint(0.93); cam.position.set(p.x, p.y + 1.7, p.z); const t = trailPoint(1); cam.lookAt(t.x, t.y + 3, t.z); }
-renderer.render(scene, cam); window.__done = true;
+window.__forest.update(cam.position); renderer.render(scene, cam); window.__done = true;
 </script>
