@@ -106,7 +106,7 @@ test('스토리 데이터 참조 검증', () => {
 	}
 	assert.equal(CHAPTERS[0].fight.toWin, 3); assert.equal(CHAPTERS[0].fight.botToWin, 3); assert.ok(CHAPTERS[0].choice);
 	assert.equal(CHAPTERS[0].fight.only, 'katana'); // 챕터 1은 카타나만
-	const ramp = CHAPTERS[0].fight.foe.ramp; assert.ok(ramp.length >= 5 && ramp.every((r, i) => i === 0 || (r.difficulty > ramp[i - 1].difficulty && r.meleeCd < ramp[i - 1].meleeCd))); // 라운드마다 점점 어려워진다
+	const dd = CHAPTERS.filter(c => c.fight).map(c => c.fight.foe.difficulty); assert.ok(dd.every((d, i) => i === 0 || d > dd[i - 1])); // 챕터가 갈수록 어려워진다(카타나 쉬움 → 보안요원 → 보스)
 	const f2 = CHAPTERS[1].fight; assert.equal(f2.squad.length + 1, 5); assert.ok(f2.counter && f2.ally); // 보안요원 5명 동시
 	assert.ok(f2.squad.some(q => q.high && q.stationary && q.post.off > 5)); // 산비탈 위 사수(길 안쪽 = 더 높은 곳)
 	const f3 = CHAPTERS[2].fight; assert.ok(f3.dash && f3.ally && f3.foe.stationary && f3.foe.slam.windup > 1); // 대시·동료·제자리 내려치기

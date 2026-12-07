@@ -25,9 +25,8 @@ export const CHAPTERS = [
 			refused: [{ who: '친구', text: "에이, 그러지 말고~ 한 번만! 진짜 딱 세 판만 하자!" }],
 			accepted: [{ who: '나', text: "좋아, 해 보자!" }, { who: '친구', text: "그래야지! 봐주기 없기다!" }] },
 		fight: { mapId: 'foundry', equip: 'katana', only: 'katana', rule: '오늘은 카타나만 사용한다', toWin: 3, botToWin: 3, label: '친구',
-			// 라운드마다 점점 어려워진다: 1판은 아주 쉽고(느리게 베고 약함), 5판째는 챕터 본래 난이도. meleeCd = 베기 간격 배수
-			foe: { name: '친구', cast: 'friend', weapon: 'katana', difficulty: 2, hp: 200, color: 0x5a8fd8,
-				ramp: [{ difficulty: 1, meleeCd: 3.4 }, { difficulty: 1.3, meleeCd: 2.8 }, { difficulty: 1.7, meleeCd: 2.3 }, { difficulty: 2.1, meleeCd: 1.9 }, { difficulty: 2.5, meleeCd: 1.7 }] } },
+			// 챕터가 갈수록 어려워진다: 1장 카타나 대전은 쉽게(난이도 1, 느리게 벤다), 2장 보안요원은 보통, 3장 보스는 어렵게.
+			foe: { name: '친구', cast: 'friend', weapon: 'katana', difficulty: 1, meleeCd: 2.6, hp: 200, color: 0x5a8fd8 } },
 		outro: [
 			{ who: '친구', text: "큭… 많이 늘었네." },
 			{ who: '나', text: "아빠가 가르쳐 준 대로 했을 뿐이야." },
@@ -50,12 +49,12 @@ export const CHAPTERS = [
 		// 산 입구 산길(core/mountain.js)을 막은 보안요원 5명: 길을 막는 3명(카타나)과 산비탈 위(길보다 높은 곳)에서 쏘는 사수 2명(돌격소총)이 동시에 싸운다.
 		// post { t: 산길 위치 0~1, off: 길 중심에서 산 안쪽(+)·바깥(−) m }. 친구가 곁에서 같이 싸운다.
 		fight: { mapId: 'mountain', equip: 'vx7', toWin: 1, botToWin: 2, label: '보안요원', counter: true, versus: '2 : 5', ally: true, playerSpawn: 'south', rule: '산을 막은 보안요원 5명을 쓰러트려라',
-			foe: { name: '보안요원', cast: 'guard', weapon: 'katana', difficulty: 2, hp: 200, color: 0x2a2f38, post: { t: 0.05, off: -2 } },
+			foe: { name: '보안요원', cast: 'guard', weapon: 'katana', difficulty: 3, hp: 200, color: 0x2a2f38, post: { t: 0.05, off: -2 } },
 			squad: [
-				{ name: '보안요원', cast: 'guard', weapon: 'katana', difficulty: 2, hp: 200, post: { t: 0.047, off: 2 } },
-				{ name: '보안요원', cast: 'guard', weapon: 'katana', difficulty: 2, hp: 200, post: { t: 0.056, off: 0 } },
-				{ name: '보안요원', cast: 'guard', weapon: 'vx7', difficulty: 2, hp: 200, stationary: true, high: true, post: { t: 0.07, off: 9 } },
-				{ name: '보안요원', cast: 'guard', weapon: 'vx7', difficulty: 2, hp: 200, stationary: true, high: true, post: { t: 0.085, off: 10 } },
+				{ name: '보안요원', cast: 'guard', weapon: 'katana', difficulty: 3, hp: 200, post: { t: 0.047, off: 2 } },
+				{ name: '보안요원', cast: 'guard', weapon: 'katana', difficulty: 3, hp: 200, post: { t: 0.056, off: 0 } },
+				{ name: '보안요원', cast: 'guard', weapon: 'vx7', difficulty: 3, hp: 200, stationary: true, high: true, post: { t: 0.07, off: 9 } },
+				{ name: '보안요원', cast: 'guard', weapon: 'vx7', difficulty: 3, hp: 200, stationary: true, high: true, post: { t: 0.085, off: 10 } },
 			] },
 		outro: [
 			{ who: '내레이션', text: "보안요원들이 모두 쓰러졌다. 마지막 한 명이 숨을 몰아쉬며 입을 열었다." },
@@ -74,7 +73,7 @@ export const CHAPTERS = [
 			{ who: '나', text: "도, 도망… 아니, 싸워야 해! 총을 들어! Q를 눌러 대시로 피할 수 있어!" },
 		],
 		fight: { mapId: 'cave', equip: 'vx7', toWin: 1, botToWin: 2, label: '괴물', counter: true, versus: '중간보스', ally: true, dash: true, playerSpawn: 'south', rule: 'Q 대시로 내려치기를 피하세요',
-			foe: { name: '괴물', cast: 'monster', weapon: 'smash', difficulty: 3, hp: 300, scale: 1.6, color: 0x5a4a48, stationary: true, post: { x: 0, z: -4 }, slam: { windup: 1.3, radius: 13, trigger: 20 } } },
+			foe: { name: '괴물', cast: 'monster', weapon: 'smash', difficulty: 5, hp: 300, scale: 1.6, color: 0x5a4a48, stationary: true, post: { x: 0, z: -4 }, slam: { windup: 1.3, radius: 13, trigger: 20 } } },
 		outro: [
 			{ who: '내레이션', text: "괴물은 우리 총에도 좀처럼 끄떡하지 않았다. 피가 우리보다 훨씬 많았고, 무기는 없지만 몸 자체가 엄청나게 컸다." },
 			{ who: '친구', text: "멈추지 마! 계속 쏴!!!" },
