@@ -24,7 +24,7 @@ export const CHAPTERS = [
 		choice: { prompt: '친구가 카타나 대전을 신청했다.', accept: '수락한다', refuse: '거절한다',
 			refused: [{ who: '친구', text: "에이, 그러지 말고~ 한 번만! 진짜 딱 세 판만 하자!" }],
 			accepted: [{ who: '나', text: "좋아, 해 보자!" }, { who: '친구', text: "그래야지! 봐주기 없기다!" }] },
-		fight: { mapId: 'foundry', equip: 'katana', toWin: 3, botToWin: 3, label: '친구',
+		fight: { mapId: 'foundry', equip: 'katana', only: 'katana', rule: '오늘은 카타나만 사용한다', toWin: 3, botToWin: 3, label: '친구',
 			foe: { name: '친구', cast: 'friend', weapon: 'katana', difficulty: 2, hp: 200, color: 0x5a8fd8 } },
 		outro: [
 			{ who: '친구', text: "큭… 많이 늘었네." },
@@ -45,8 +45,15 @@ export const CHAPTERS = [
 			{ who: '친구', text: "인원은 다섯 명… 우리는 둘이야." },
 			{ who: '나', text: "그래도 아빠를 찾아야 해. 돌격소총을 들어!" },
 		],
-		fight: { mapId: 'mountain', equip: 'vx7', toWin: 5, botToWin: 2, label: '보안요원', counter: true, versus: '2 : 5',
-			foe: { name: '보안요원', cast: 'guard', weapon: 'katana', difficulty: 2, hp: 200, color: 0x2a2f38 } },
+		// 산 앞을 막은 보안요원 5명: 입구 3명(카타나)과 바위 턱 위 사수 2명(돌격소총)이 동시에 싸운다. 친구가 곁에서 같이 싸운다.
+		fight: { mapId: 'mountain', equip: 'vx7', toWin: 1, botToWin: 2, label: '보안요원', counter: true, versus: '2 : 5', ally: true, playerSpawn: 'south', rule: '산을 막은 보안요원 5명을 쓰러트려라',
+			foe: { name: '보안요원', cast: 'guard', weapon: 'katana', difficulty: 2, hp: 200, color: 0x2a2f38, post: { x: -5, z: 0 } },
+			squad: [
+				{ name: '보안요원', cast: 'guard', weapon: 'katana', difficulty: 2, hp: 200, post: { x: 0, z: -2 } },
+				{ name: '보안요원', cast: 'guard', weapon: 'katana', difficulty: 2, hp: 200, post: { x: 5, z: 0 } },
+				{ name: '보안요원', cast: 'guard', weapon: 'vx7', difficulty: 2, hp: 200, stationary: true, post: { x: -6, y: 3.0, z: -17 } },
+				{ name: '보안요원', cast: 'guard', weapon: 'vx7', difficulty: 2, hp: 200, stationary: true, post: { x: 6, y: 3.0, z: -17 } },
+			] },
 		outro: [
 			{ who: '내레이션', text: "보안요원들이 모두 쓰러졌다. 마지막 한 명이 숨을 몰아쉬며 입을 열었다." },
 			{ who: '보안요원', text: "너희 아빠는… 아마 저 꼭대기에… 큭!" },
@@ -61,10 +68,10 @@ export const CHAPTERS = [
 			{ who: '내레이션', text: "그때 뒤에서 소리가 들렸다. 나는 친구가 과자를 먹고 있는 줄 알았다." },
 			{ who: '친구', text: "…나 아니야. 나 지금 아무것도 안 먹고 있는데?" },
 			{ who: '내레이션', text: "뒤를 돌아보니, 거대한 괴물이 우리를 내려다보고 있었다." },
-			{ who: '나', text: "도, 도망… 아니, 싸워야 해! 총을 들어!" },
+			{ who: '나', text: "도, 도망… 아니, 싸워야 해! 총을 들어! Q를 눌러 대시로 피할 수 있어!" },
 		],
-		fight: { mapId: 'cave', equip: 'vx7', toWin: 2, botToWin: 2, label: '괴물', counter: true, versus: '중간보스',
-			foe: { name: '괴물', cast: 'monster', weapon: 'smash', difficulty: 3, hp: 800, scale: 2.3, color: 0x5a4a48 } },
+		fight: { mapId: 'cave', equip: 'vx7', toWin: 1, botToWin: 2, label: '괴물', counter: true, versus: '중간보스', ally: true, dash: true, playerSpawn: 'south', rule: 'Q 대시로 내려치기를 피하세요',
+			foe: { name: '괴물', cast: 'monster', weapon: 'smash', difficulty: 3, hp: 300, scale: 1.6, color: 0x5a4a48, stationary: true, post: { x: 0, z: -4 }, slam: { windup: 1.3, radius: 13, trigger: 20 } } },
 		outro: [
 			{ who: '내레이션', text: "괴물은 우리 총에도 좀처럼 끄떡하지 않았다. 피가 우리보다 훨씬 많았고, 무기는 없지만 몸 자체가 엄청나게 컸다." },
 			{ who: '친구', text: "멈추지 마! 계속 쏴!!!" },

@@ -104,8 +104,12 @@ test('스토리 데이터 참조 검증', () => {
 		for (const l of [...c.intro, ...(c.before ?? []), ...c.outro, ...(c.choice?.refused ?? []), ...(c.choice?.accepted ?? [])]) assert.ok(CAST[l.who] || ['내레이션', 'SYSTEM'].includes(l.who), l.who);
 	}
 	assert.equal(CHAPTERS[0].fight.toWin, 3); assert.equal(CHAPTERS[0].fight.botToWin, 3); assert.ok(CHAPTERS[0].choice);
-	assert.equal(CHAPTERS[2].fight.foe.hp, 800); assert.equal(WEAPONS[CHAPTERS[2].fight.foe.weapon].category, 'npc'); // 챕터 3 괴물: 체력 많고 큰 주먹
-	assert.equal(CHAPTERS[1].fight.toWin, 5); assert.equal(CHAPTERS[1].fight.botToWin, 2); assert.ok(CHAPTERS[1].fight.counter);
+	assert.equal(CHAPTERS[0].fight.only, 'katana'); // 챕터 1은 카타나만
+	const f2 = CHAPTERS[1].fight; assert.equal(f2.squad.length + 1, 5); assert.ok(f2.counter && f2.ally); // 보안요원 5명 동시
+	assert.ok(f2.squad.some(q => q.post.y > 0 && q.stationary)); // 높은 곳 사수
+	const f3 = CHAPTERS[2].fight; assert.ok(f3.dash && f3.ally && f3.foe.stationary && f3.foe.slam.windup > 1); // 대시·동료·제자리 내려치기
+	assert.ok(f3.foe.hp < 500 && f3.foe.scale < 2 && WEAPONS[f3.foe.weapon].category === 'npc');
+	for (const c of CHAPTERS) for (const q of [c.fight.foe, ...(c.fight.squad ?? [])]) assert.ok(WEAPONS[q.weapon], q.weapon);
 });
 
 test('저장: 결과 적용·스킨 구매·챕터 진행', () => {

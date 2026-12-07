@@ -22,7 +22,7 @@ export class Bot {
 		this.hp = this.maxHp; this.alive = true; this.yaw = faceZ > 0 ? Math.PI : 0; this.pitch = 0;
 		this.ammo = this.weapon.mag; this.reloadT = 0; this.fireCd = 0.8; this.burst = 0; this.burstPause = 0.5;
 		this.seeT = 0; this.lastKnown = null; this.strafeDir = Math.random() < 0.5 ? -1 : 1; this.strafeT = 1; this.goal = null; this.stuckT = 0; this.lastPos = { x: spawn.x, z: spawn.z };
-		this.jumpCd = 0; this.dodgeT = 0; this.stunT = 0;
+		this.jumpCd = 0; this.dodgeT = 0; this.stunT = 0; this.windupT = 0;
 	}
 
 	hear(pos) { if (this.alive) this.lastKnown = { x: pos.x, z: pos.z }; }
@@ -72,15 +72,16 @@ export class Bot {
 				else { mx = dx / d; mz = dz / d; }
 			}
 		}
+		if (this.cfg.stationary) { mx = mz = 0; }
 		const ml = Math.hypot(mx, mz);
 		if (ml > 0) { mx /= ml; mz /= ml; }
 		const sp = RULES.walkSpeed * this.p.speedMult * this.weapon.moveMult * 0.9;
 		const accel = 40 * dt;
 		this.vel.x += (mx * sp - this.vel.x) * Math.min(1, accel / sp * 2);
 		this.vel.z += (mz * sp - this.vel.z) * Math.min(1, accel / sp * 2);
-		this.vel.y -= RULES.gravity * dt;
+		if (!this.cfg.stationary) this.vel.y -= RULES.gravity * dt;
 		this.jumpCd -= dt;
-		moveBody(this, dt, map.colliders);
+		if (!this.cfg.stationary) moveBody(this, dt, map.colliders);
 		// 막힘 감지 → 점프/목표 변경
 		this.stuckT += dt;
 		if (this.stuckT > 0.5) {
@@ -91,6 +92,14 @@ export class Bot {
 
 		// 사격
 		this.fireCd -= dt; this.burstPause -= dt;
+		if (this.weapon.melee && this.cfg.slam) { // 괴물: 제자리에서 주먹을 들어 올렸다가(예고) 쾅 내려친다
+			const sl = this.cfg.slam;
+			if (this.windupT > 0) { this.windupT -= dt; if (this.windupT > 0) return null; this.fireCd = this.weapon.interval; return { melee: true, slam: true, reach: sl.radius - 0.3, dmg: Math.round(this.weapon.damage * this.p.dmgMult), weapon: this.weapon }; }
+			const d = Math.hypot(target.pos.x - this.pos.x, target.pos.z - this.pos.z);
+			if (!canAct || !sees || this.fireCd > 0 || d > sl.trigger) return null;
+			this.windupT = sl.windup;
+			return { telegraph: { x: this.pos.x, z: this.pos.z, r: sl.radius, t: sl.windup } };
+		}
 		if (this.weapon.melee) { // 카타나: 붙어서 벤다 (사거리·간격은 무기 수치)
 			if (!canAct || !sees || this.seeT < this.p.reaction) return null;
 			const reach = this.weapon.melee.reach * 0.75, d = Math.hypot(target.pos.x - this.pos.x, target.pos.z - this.pos.z);

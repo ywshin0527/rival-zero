@@ -226,7 +226,7 @@ export const NPC_ORDER = ['smash'];
 RAW.smash = {
 	desc: '괴물의 거대한 주먹. 스토리 전용.',
 	id: 'smash', category: 'npc', name: 'SMASH', label: '괴물의 주먹', type: 'melee', model: 'axe', viewLen: 0.5,
-	swing: 'heavy', damage: 90, interval: 1.0, moveMult: 1.0, price: 0, melee: { reach: 4.6, arc: 130 },
+	swing: 'heavy', damage: 90, interval: 3.2, moveMult: 1.0, price: 0, melee: { reach: 13, arc: 360 },
 	pose: { pos: [0.02, 0.02, -0.02], rot: [0.75, 0.3, 0.0] },
 };
 export const WEAPONS = Object.fromEntries([...WEAPON_ORDER, ...EVENT_ORDER, ...NPC_ORDER].map((id, i) => [id, { ...DEFAULTS, ...RAW[id], slot: i + 1 }]));

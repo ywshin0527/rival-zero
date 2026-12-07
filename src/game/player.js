@@ -8,7 +8,7 @@ export class Player {
 		this.height = BODY.height; this.onGround = true;
 		this.yaw = 0; this.pitch = 0; this.recoil = { pitch: 0, yaw: 0 };
 		this.hp = RULES.maxHealth; this.alive = true;
-		this.slideT = 0; this.slideCd = 0; this.crouch = false; this.slideDir = { x: 0, z: 0 };
+		this.slideT = 0; this.slideCd = 0; this.dashT = 0; this.dashCd = 0; this.dashEnabled = false; this.dashDir = { x: 0, z: -1 }; this.crouch = false; this.slideDir = { x: 0, z: 0 };
 		this.eye = BODY.eye; this.stepAcc = 0; this.landVel = 0;
 		this.ammo = {}; this.loadout = Object.values(DEFAULT_LOADOUT); this.weaponId = this.loadout[0]; this.prevId = this.loadout[1]; this.fireCd = 0; this.reloadT = 0; this.bloom = 0; this.ads = false; this.stunT = 0;
 		this.events = [];
@@ -20,7 +20,7 @@ export class Player {
 		this.infinite = infinite || !balanceLive(); // 탄 제한도 패치 시각 이후에만
 		this.pos.x = spawn.x; this.pos.y = 0; this.pos.z = spawn.z; this.vel.x = this.vel.y = this.vel.z = 0;
 		this.yaw = facingZ > 0 ? Math.PI : 0; this.pitch = 0; this.recoil.pitch = this.recoil.yaw = 0;
-		this.hp = RULES.maxHealth; this.alive = true; this.stunT = 0; this.slideT = 0; this.crouch = false; this.height = BODY.height; this.fireCd = 0.3; this.reloadT = 0; this.bloom = 0; this.ads = false;
+		this.hp = RULES.maxHealth; this.alive = true; this.stunT = 0; this.slideT = 0; this.dashT = 0; this.dashCd = 0; this.crouch = false; this.height = BODY.height; this.fireCd = 0.3; this.reloadT = 0; this.bloom = 0; this.ads = false;
 		this.reserve = {}; for (const id of this.loadout) { this.ammo[id] = WEAPONS[id].mag; this.reserve[id] = reserveFor(WEAPONS[id]); }
 		this.weaponId = this.loadout[0];
 		this.events.length = 0;
@@ -54,12 +54,12 @@ export class Player {
 		this.ads = active && this.alive && input.mouse.right && this.reloadT <= 0 && w.adsFov < 1;
 		this.bloom = bloomRecover(w, this.bloom, dt);
 		this.fireCd = Math.max(0, this.fireCd - dt);
-		this.slideCd = Math.max(0, this.slideCd - dt);
+		this.slideCd = Math.max(0, this.slideCd - dt); this.dashCd = Math.max(0, this.dashCd - dt);
 
 		// 무기 교체
 		if (active && this.alive) {
 			this.loadout.forEach((id, i) => { if (input.was('Digit' + (i + 1))) this.switchTo(id); });
-			if (input.was('KeyQ')) this.switchTo(this.prevId);
+			if (input.was('KeyQ')) { if (this.dashEnabled) this.wantDash = true; else this.switchTo(this.prevId); }
 			if (input.wheel) {
 				const n = this.loadout.length, i = this.loadout.indexOf(this.weaponId);
 				this.switchTo(this.loadout[(i + (input.wheel > 0 ? 1 : -1) + n) % n]);
@@ -91,7 +91,13 @@ export class Player {
 			else if (l > 0) { if (this.slideCd <= 0) { this.slideT = RULES.slideTime; this.slideDir = { x: dirX, z: dirZ }; this.slideCd = RULES.slideCooldown; this.events.push({ type: 'slide' }); } }
 			else this.crouch = true;
 		}
-		if (this.slideT > 0) {
+		if (this.wantDash) { // Q 대시: 움직이는 방향(없으면 앞)으로 잠깐 튀어 나간다
+			this.wantDash = false;
+			if (this.dashCd <= 0 && this.dashT <= 0) { this.dashDir = l > 0 ? { x: dirX, z: dirZ } : { x: -sin, z: -cos }; this.dashT = RULES.dashTime; this.dashCd = RULES.dashCooldown; this.slideT = 0; this.events.push({ type: 'slide' }); }
+		}
+		if (this.dashT > 0) {
+			this.dashT -= dt; this.vel.x = this.dashDir.x * RULES.dashSpeed; this.vel.z = this.dashDir.z * RULES.dashSpeed;
+		} else if (this.slideT > 0) {
 			this.slideT -= dt;
 			const f = Math.max(0, this.slideT / RULES.slideTime);
 			const sp = maxSpeed + (RULES.slideSpeed - maxSpeed) * f * f;

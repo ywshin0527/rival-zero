@@ -109,7 +109,7 @@ const ui = createUi({
 function startMatch(cfg) {
 	sfx.resumeAudio(); lobbyEl.classList.add('hidden');
 	const lo = cfg.mode === 'snow' ? ['snowball'] : loadoutList(save);
-	lastCfg = { ...cfg, skin: save.skin, weaponSkins: save.weaponSkins, loadout: cfg.equip ? [cfg.equip, ...lo.filter(id => id !== cfg.equip)].slice(0, 4) : lo, myRp: save.rp, placing: isPlacing(save.rankedPlayed) };
+	lastCfg = { ...cfg, skin: save.skin, weaponSkins: save.weaponSkins, loadout: cfg.only ? [cfg.only] : cfg.equip ? [cfg.equip, ...lo.filter(id => id !== cfg.equip)].slice(0, 4) : lo, myRp: save.rp, placing: isPlacing(save.rankedPlayed) };
 	lastChapter = cfg.chapterIndex ?? null;
 	ui.hideAll();
 	game.startMatch(lastCfg);

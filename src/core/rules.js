@@ -2,6 +2,7 @@
 export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 export const RULES = {
+	dashSpeed: 24, dashTime: 0.2, dashCooldown: 1.2, // Q 대시(스토리 보스전): 짧게 튀어 나가는 동안 피해를 받지 않는다
 	reserveMags: 2, // 대결에서 장전 가능한 무기의 예비 탄창 수(들고 있는 탄창 제외). 로비·눈싸움은 무제한
 	secretCaseReach: 1.8, // 선물 더미 속 특별한 선물을 열 수 있는 거리(m)
 	maxHealth: 200,
