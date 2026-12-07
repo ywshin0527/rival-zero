@@ -96,12 +96,13 @@ test('맵: 스폰이 막히지 않고 웨이포인트가 충분하다', () => {
 });
 
 test('스토리 데이터 참조 검증', () => {
-	assert.equal(TOTAL_CHAPTERS, 7); assert.equal(CHAPTERS.length, 3); assert.equal(CHAPTERS.length + COMING_CHAPTERS, 7);
+	assert.equal(TOTAL_CHAPTERS, 7); assert.equal(CHAPTERS.length, 4); assert.equal(CHAPTERS.length + COMING_CHAPTERS, 7);
 	for (const c of CHAPTERS) {
-		assert.ok(MAP_IDS.includes(c.scene.mapId) && MAP_IDS.includes(c.fight.mapId), c.id);
-		assert.ok(WEAPONS[c.fight.equip] && WEAPONS[c.fight.foe.weapon], c.id);
-		assert.ok(c.fight.foe.difficulty >= 1 && c.fight.foe.difficulty <= 8);
-		for (const l of [...c.intro, ...(c.before ?? []), ...c.outro, ...(c.choice?.refused ?? []), ...(c.choice?.accepted ?? [])]) assert.ok(CAST[l.who] || ['내레이션', 'SYSTEM'].includes(l.who), l.who);
+		assert.ok(MAP_IDS.includes(c.scene.mapId), c.id);
+		if (c.fight) { assert.ok(MAP_IDS.includes(c.fight.mapId), c.id); assert.ok(WEAPONS[c.fight.equip] && WEAPONS[c.fight.foe.weapon], c.id); }
+		if (c.fight) assert.ok(c.fight.foe.difficulty >= 1 && c.fight.foe.difficulty <= 8);
+		for (const l of [...c.intro, ...(c.outro ?? [])]) if (l.act) { const [n, what] = l.act.split(':'); assert.ok(CAST[n] && ['robot', 'shoot', 'fall'].includes(what), l.act); } // 컷신 act 검증
+		for (const l of [...c.intro, ...(c.before ?? []), ...(c.outro ?? []), ...(c.choice?.refused ?? []), ...(c.choice?.accepted ?? [])]) assert.ok(CAST[l.who] || ['내레이션', 'SYSTEM'].includes(l.who), l.who);
 	}
 	assert.equal(CHAPTERS[0].fight.toWin, 3); assert.equal(CHAPTERS[0].fight.botToWin, 3); assert.ok(CHAPTERS[0].choice);
 	assert.equal(CHAPTERS[0].fight.only, 'katana'); // 챕터 1은 카타나만
@@ -109,7 +110,14 @@ test('스토리 데이터 참조 검증', () => {
 	assert.ok(f2.squad.some(q => q.high && q.stationary && q.post.off > 5)); // 산비탈 위 사수(길 안쪽 = 더 높은 곳)
 	const f3 = CHAPTERS[2].fight; assert.ok(f3.dash && f3.ally && f3.foe.stationary && f3.foe.slam.windup > 1); // 대시·동료·제자리 내려치기
 	assert.ok(f3.foe.hp < 500 && f3.foe.scale < 2 && WEAPONS[f3.foe.weapon].category === 'npc');
-	for (const c of CHAPTERS) for (const q of [c.fight.foe, ...(c.fight.squad ?? [])]) assert.ok(WEAPONS[q.weapon], q.weapon);
+	for (const c of CHAPTERS.filter(x => x.fight)) for (const q of [c.fight.foe, ...(c.fight.squad ?? [])]) assert.ok(WEAPONS[q.weapon], q.weapon);
+	assert.ok(!CHAPTERS[3].fight && CHAPTERS[3].intro.some(l => l.act === '친구:robot') && CHAPTERS[3].intro.some(l => l.act === '친구:fall')); // 챕터 4: 전투 없는 컷신
+});
+
+test('컷신 챕터 클리어: 현재 챕터만 다음으로 진행', async () => {
+	const { clearChapter } = await import('../src/core/progress.js');
+	let s = { ...defaultSave(), story: 3 };
+	assert.equal(clearChapter(s, 3).story, 4); assert.equal(clearChapter(s, 1).story, 3); assert.equal(s.story, 3);
 });
 
 test('저장: 결과 적용·스킨 구매·챕터 진행', () => {
@@ -224,7 +232,7 @@ test('로비: 스폰·표적이 장애물과 겹치지 않고 맵 안에 있다'
 
 test('컷신 샷 계획: 줄마다 샷이 있고 연속으로 같은 샷이 없다', async () => {
 	const { planShots, lineDuration } = await import('../src/core/story.js');
-	for (const c of CHAPTERS) for (const lines of [c.intro, c.before ?? [], c.outro]) {
+	for (const c of CHAPTERS) for (const lines of [c.intro, c.before ?? [], c.outro ?? []]) {
 		const p = planShots(lines, ['나', '친구', '보안요원']);
 		assert.equal(p.length, lines.length);
 		p.forEach((x, i) => { if (i) assert.notEqual(x, p[i - 1]); });
@@ -370,7 +378,7 @@ test('키 설정: 바꾸기·맞바꿈·기본 키 차단', async () => {
 	assert.ok(R.RULES.crouchHeight < 1.8 && R.RULES.crouchSpeed < 1);
 	const before = Date.parse('2026-12-06T12:59:00+09:00'), after = Date.parse('2026-12-06T13:00:01+09:00');
 	assert.deepEqual(P.unseenPatches(P.latestPatch(before), 3, before), []); assert.ok(!P.visiblePatches(before).some(x => x.id === 6)); // 공개 시각 전에는 안 보인다
-	assert.ok(P.unseenPatches(5, 3, after).some(x => x.id === 6)); // 시각이 지나면 새 패치로 나타난다
+	assert.ok(P.unseenPatches(5, 4, after).some(x => x.id === 6)); // 시각이 지나면 새 패치로 나타난다
 });
 
 test('이벤트 카운트다운', async () => {
@@ -408,7 +416,7 @@ test('패치노트: 예약 공개 시각과 접속 중 팝업용 nextPatchAt', a
 	const at = Date.parse('2026-12-06T13:00:00+09:00');
 	assert.equal(P.nextPatchAt(at - 60000), at); assert.equal(P.nextPatchAt(at + 1), null);
 	assert.ok(!P.visiblePatches(at - 1).some(p => p.id === 6) && P.visiblePatches(at).some(p => p.id === 6)); // 1시 정각에 공개
-	assert.ok(P.unseenPatches(5, 3, at + 1000).some(x => x.id === 6));
+	assert.ok(P.unseenPatches(5, 4, at + 1000).some(x => x.id === 6));
 });
 
 test('겨울 이벤트: 로비 간판 · 눈싸움 오픈 시각', async () => {

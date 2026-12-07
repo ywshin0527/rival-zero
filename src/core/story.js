@@ -79,9 +79,26 @@ export const CHAPTERS = [
 			{ who: '내레이션', text: "총알이 쏟아지자, 마침내 괴물이 쿵 소리를 내며 쓰러졌다." },
 			{ who: '나', text: "…해냈어. 아빠, 조금만 더 기다려요." },
 		] },
+	// 챕터 4는 전투 없는 컷신 챕터(fight 없음): 끝까지 보면 클리어. act = '누가:동작' (robot 팔이 부서져 기계가 드러남 / shoot 총격 / fall 쓰러짐)
+	{ id: 'c4', title: '다 잃은 나', sub: '무너진 마음', color: 0x9a8aff,
+		scene: { mapId: 'cave', mood: 'night', cast: ['친구', '괴물'], hold: { 나: 'rifle' } },
+		intro: [
+			{ who: '내레이션', text: "쓰러진 줄 알았던 괴물이 마지막 힘을 짜내 거대한 주먹을 치켜들었다." },
+			{ who: '나', text: "…안 돼! 피해!" },
+			{ who: '내레이션', text: "괴물은 마지막 공격을 날렸다. 그때 친구가 내 앞으로 뛰어들어, 팔로 그 주먹을 막아 냈다." },
+			{ who: '내레이션', text: "우직— 친구의 팔이 부서졌다.", act: '친구:robot' },
+			{ who: '내레이션', text: "부서진 팔 속에서는 피도 뼈도 아닌, 금속과 끊어진 전선이 불꽃을 튀겼다. 친구의 팔은 로봇이었다.", act: '괴물:fall' },
+			{ who: '나', text: "너… 그 팔… 뭐야? 너, 사람이 아니었어…?" },
+			{ who: '내레이션', text: "나는 너무 놀란 나머지, 반사적으로 총을 쏘고 말았다.", act: '나:shoot' },
+			{ who: '내레이션', text: "총알은 친구의 심장에 정확히 맞았다." },
+			{ who: '친구', text: "…놀라게 해서… 미안해." },
+			{ who: '내레이션', text: "친구는 그대로 쓰러졌다. 그리고 다시는 움직이지 않았다.", act: '친구:fall' },
+			{ who: '나', text: "아… 아아… 내가… 내가 무슨 짓을…" },
+			{ who: '내레이션', text: "아빠도, 하나뿐인 친구도. 나는 모든 것을 잃었다. 깊은 절망감이 나를 덮쳤다." },
+		] },
 ];
 // 아직 열리지 않은 챕터 (제목은 이야기가 정해지면 채운다)
-export const COMING_CHAPTERS = 4;
+export const COMING_CHAPTERS = 3;
 export const TOTAL_CHAPTERS = CHAPTERS.length + COMING_CHAPTERS;
 
 // ---- 컷신 연출 (순수 함수: 테스트 대상) ----

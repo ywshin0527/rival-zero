@@ -43,6 +43,13 @@ export function writeSave(storage, save) {
 	try { storage?.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* 저장 실패는 무시 */ }
 }
 
+// 전투 없는 컷신 챕터를 끝까지 보면 다음 챕터가 열린다 (이미 깬 챕터를 다시 봐도 변화 없음)
+export function clearChapter(save, index) {
+	const s = JSON.parse(JSON.stringify(save));
+	if (index === (s.story ?? 0)) s.story = index + 1;
+	return s;
+}
+
 export function applyResult(save, r, today = todayKey()) {
 	const s = JSON.parse(JSON.stringify(rollDaily(save, today)));
 	s.rp = Math.max(0, s.rp + r.rp);

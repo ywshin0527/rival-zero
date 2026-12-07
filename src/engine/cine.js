@@ -34,7 +34,17 @@ export function createStoryCine(scene, spec = {}) {
 	root.add(key, key.target);
 	const rim = new THREE.PointLight(M.rim, 38, 16, 1.6); rim.position.set(X + 3.4, 3.4, -1.5); root.add(rim);
 	const camL = new THREE.PointLight(M.cam, M.cl, 6, 1.7); root.add(camL);
-	let shot = { kind: 'establish' }, t = 0, T = 0;
+	let shot = { kind: 'establish' }, t = 0, T = 0, spark = 0, sparkAt = null, flashT = 0;
+	const flash = new THREE.PointLight(0xffe0a0, 0, 9, 1.6); root.add(flash); // 총구 불꽃·팔 스파크용 순간 조명
+	// 로봇 팔: 아랫팔을 금속 뼈대와 끊어진 전선으로 바꾸고, 주황색 불꽃을 튀긴다
+	const metal = new THREE.MeshStandardMaterial({ color: 0x8a929c, roughness: 0.3, metalness: 0.95 }), glow = new THREE.MeshBasicMaterial({ color: 0xffb030 });
+	function breakArm(arm) {
+		const fore = arm.userData.fore; fore.children.slice().forEach(o => fore.remove(o));
+		const bone = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.03, 0.26, 10), metal); bone.position.set(0, -0.13, 0); bone.castShadow = true; fore.add(bone);
+		for (let i = 0; i < 3; i++) { const w = new THREE.Mesh(new THREE.CapsuleGeometry(0.004, 0.14, 3, 5), new THREE.MeshStandardMaterial({ color: [0xd03a2a, 0x2a6ad0, 0xe0c030][i] })); w.position.set((i - 1) * 0.02, -0.3, 0.01); w.rotation.z = (i - 1) * 0.5; fore.add(w); }
+		const sp = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), glow); sp.position.set(0, -0.26, 0.03); fore.add(sp); arm.userData.spark = sp;
+		arm.rotation.z = -0.35; fore.rotation.x = -0.6; // 팔이 축 늘어짐
+	}
 	const headOf = n => { const c = chars[n]; return c ? new V3(c.pos.x, 1.62, c.pos.z) : new V3(X, 1.6, 2); };
 	const camFor = (kind, who, s) => {
 		if ((kind === 'cu' || kind === 'med') && chars[who]) {
@@ -53,11 +63,17 @@ export function createStoryCine(scene, spec = {}) {
 	return {
 		has: n => !!chars[n],
 		shot(id) { shot = typeof id === 'string' ? { id } : id; t = 0; },
-		act(a) { if (!a) return; const [n, what] = a.split(':'); if (chars[n] && what === 'fall') chars[n].dead = true; },
+		act(a) {
+			if (!a) return; const [n, what] = a.split(':'), c = chars[n]; if (!c) return;
+			if (what === 'fall') c.dead = true;
+			else if (what === 'robot') { breakArm(c.m.userData.armR); spark = 2.2; sparkAt = c.m.localToWorld(new V3(0.3, 1.0, 0.3)); flash.color.set(0xffb060); flash.position.copy(sparkAt); }
+			else if (what === 'shoot') { flashT = 0.18; flash.color.set(0xffe0a0); flash.position.copy(c.m.localToWorld(new V3(0.15, 1.2, 0.9))); c.m.userData.torso.rotation.x = -0.12; }
+		},
 		update(dt, camera) {
 			t += dt; T += dt;
 			const s = ease(Math.min(1, t / 7));
 			for (const [n, c] of Object.entries(chars)) { animateHumanoid(c.m, dt, 0, c.dead); c.m.userData.head.rotation.x = Math.sin(T * 0.7 + n.length) * 0.02; c.m.userData.torso.scale.y = 1 + Math.sin(T * 1.4) * 0.006; } // 숨쉬기
+			if (flashT > 0) { flashT -= dt; flash.intensity = flashT > 0 ? 120 : 0; } else if (spark > 0) { spark -= dt; flash.intensity = spark > 0 ? (Math.random() < 0.5 ? 40 : 6) : 0; } // 팔 스파크는 깜박인다
 			const [kind, who] = (shot.id ?? 'wide').split(':'), c = camFor(kind, who, s), k = performance.now() / 1000;
 			camera.position.set(c.p[0] + Math.sin(k * 0.9) * 0.01, c.p[1] + Math.cos(k * 1.3) * 0.008, c.p[2]);
 			camera.lookAt(c.l[0], c.l[1], c.l[2]); camL.position.copy(camera.position);
