@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { animateSimple } from './anim.js';
 
 // 박스 조립 결투사. 다리·팔 스윙, 쓰러짐 애니메이션 포함.
 export function createHumanoid(color, accent = 0xffffff) {
@@ -10,7 +11,7 @@ export function createHumanoid(color, accent = 0xffffff) {
 
 	const legL = new THREE.Group(), legR = new THREE.Group();
 	legL.position.set(-0.17, 0.9, 0); legR.position.set(0.17, 0.9, 0);
-	for (const l of [legL, legR]) { mk(new THREE.BoxGeometry(0.22, 0.88, 0.24), dark, 0, -0.44, 0, l); mk(new THREE.BoxGeometry(0.24, 0.1, 0.34), suit, 0, -0.85, 0.05, l); root.add(l); }
+	for (const l of [legL, legR]) { mk(new THREE.BoxGeometry(0.22, 0.44, 0.24), dark, 0, -0.22, 0, l); const knee = new THREE.Group(); knee.position.set(0, -0.44, 0); l.add(knee); l.userData.knee = knee; mk(new THREE.BoxGeometry(0.2, 0.44, 0.22), dark, 0, -0.22, 0, knee); mk(new THREE.BoxGeometry(0.24, 0.1, 0.34), suit, 0, -0.41, 0.05, knee); root.add(l); }
 
 	const torso = mk(new THREE.BoxGeometry(0.62, 0.62, 0.34), suit, 0, 1.22, 0);
 	mk(new THREE.BoxGeometry(0.5, 0.12, 0.36), dark, 0, 0.95, 0);
@@ -27,20 +28,9 @@ export function createHumanoid(color, accent = 0xffffff) {
 	armR.add(gun);
 	armR.rotation.x = -1.2; armL.rotation.x = -1.0; armL.rotation.y = 0.5;
 
-	root.userData = { legL, legR, armL, armR, torso, head, phase: 0, dead: 0 };
+	root.userData = { legL, legR, armL, armR, torso, head, phase: 0, dead: 0, holding: true };
 	return root;
 }
 
-export function animateHumanoid(h, dt, speed, dead) {
-	const u = h.userData;
-	if (dead) {
-		u.dead = Math.min(1, u.dead + dt * 2.2);
-		h.rotation.x = -u.dead * Math.PI / 2; h.position.y = Math.max(0, h.position.y) + 0;
-		return;
-	}
-	u.dead = 0; h.rotation.x = 0;
-	u.phase += dt * speed * 2.2;
-	const s = Math.sin(u.phase) * Math.min(1, speed / 4) * 0.8;
-	u.legL.rotation.x = s; u.legR.rotation.x = -s;
-	u.torso.position.y = 1.22 + Math.abs(Math.sin(u.phase)) * 0.02 * Math.min(1, speed / 4);
-}
+// 걷기·숨쉬기·쓰러짐은 engine/anim.js(관절 리그)가 한다. 예전 호출 방식은 그대로 쓸 수 있다.
+export function animateHumanoid(h, dt, speed, dead) { animateSimple(h, dt, speed, dead); }

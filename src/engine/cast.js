@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // 스토리 등장인물 모델: 실제 사람 비율(약 7.5등신), 눈(흰자·홍채·눈꺼풀)·코·입술·귀가 있는 얼굴, 직물 질감 옷, 머리카락 뭉치.
 // 기존 createHumanoid 와 같은 userData(legL/legR/armL/armR/torso/head)를 가져서 animateHumanoid·봇 메시로 그대로 쓸 수 있다. 정면 = +z.
@@ -30,9 +31,11 @@ export function createPerson(roleId, opts = {}) {
 	const legL = new THREE.Group(), legR = new THREE.Group(); legL.position.set(-0.1, 0.92, 0); legR.position.set(0.1, 0.92, 0);
 	for (const l of [legL, legR]) {
 		mk(new THREE.CapsuleGeometry(0.075, 0.5, 5, 12), pantsM, 0, -0.27, 0, l).scale.set(1, 1, 1.05); // 허벅지
-		mk(new THREE.CapsuleGeometry(0.058, 0.4, 5, 12), pantsM, 0, -0.7, 0.01, l); // 정강이
-		const shoe = mk(new THREE.CapsuleGeometry(0.052, 0.17, 4, 10), shoeM, 0, -0.9, 0.07, l); shoe.rotation.x = Math.PI / 2;
-		mk(new THREE.BoxGeometry(0.1, 0.02, 0.26), dark, 0, -0.945, 0.07, l);
+		const knee = new THREE.Group(); knee.position.set(0, -0.5, 0); l.add(knee); l.userData.knee = knee; // 무릎 관절(걸을 때 굽힌다)
+		mk(new THREE.SphereGeometry(0.066, 12, 10), pantsM, 0, 0, 0.005, knee); // 무릎
+		mk(new THREE.CapsuleGeometry(0.058, 0.4, 5, 12), pantsM, 0, -0.2, 0.01, knee); // 정강이
+		const shoe = mk(new THREE.CapsuleGeometry(0.052, 0.17, 4, 10), shoeM, 0, -0.4, 0.07, knee); shoe.rotation.x = Math.PI / 2;
+		mk(new THREE.BoxGeometry(0.1, 0.02, 0.26), dark, 0, -0.445, 0.07, knee);
 		root.add(l);
 	}
 	// 몸통
@@ -123,22 +126,79 @@ export function createPerson(roleId, opts = {}) {
 	}
 	if (opts.hold) { armR.rotation.x = -1.15; armL.rotation.x = -0.9; armL.rotation.y = 0.35; armR.userData.fore.rotation.x = -0.35; }
 	else { armR.rotation.z = 0.07; armL.rotation.z = -0.07; armR.userData.fore.rotation.x = -0.12; armL.userData.fore.rotation.x = -0.12; }
-	root.userData = { legL, legR, armL, armR, torso, head, phase: 0, dead: 0, hold };
+	root.userData = { legL, legR, armL, armR, torso, head, phase: 0, dead: 0, hold, holding: !!opts.hold };
 	return root;
 }
 
-// 스토리 괴물: 사람 모델을 키우고 피부를 어둡게, 뿔·빛나는 눈·큰 손톱을 붙인다. scale 은 키 배율.
+// 스토리 괴물(중간보스): 통통하고 털이 덥수룩한 예티. 짧고 굵은 다리, 무릎까지 내려오는 긴 팔과 큰 손, 어깨에 파묻힌 머리,
+// 어두운 얼굴에 빛나는 눈과 송곳니. scale 은 사람 키(약 1.9m) 대비 배율 — 기본 3배(약 6m).
+function furTex() {
+	const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#d6dbe0'; g.fillRect(0, 0, 128, 128);
+	for (let i = 0; i < 900; i++) { const x = Math.random() * 128, y = Math.random() * 128, l = 6 + Math.random() * 14, v = Math.random(); g.strokeStyle = v < 0.5 ? `rgba(120,128,140,${0.15 + v * 0.4})` : `rgba(255,255,255,${(v - 0.5) * 0.8})`; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() - 0.5) * 3, y + l); g.stroke(); }
+	const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+// 털 덩어리: 공을 불규칙하게 부풀리고(덥수룩) 겉에 아래로 처진 털 뭉치(원뿔)를 잔뜩 붙인다
+function furBlob(r, sx, sy, sz, tufts, mat, seed = 1) {
+	let sd = seed * 7919 + 13; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+	const g = new THREE.IcosahedronGeometry(r, 3), p = g.attributes.position;
+	for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = 1 + 0.07 * Math.sin(x * 23 + y * 17) * Math.cos(z * 19 - y * 11) + 0.04 * Math.sin(x * 51 + z * 43); p.setXYZ(i, x * n * sx, y * n * sy - (y < 0 ? 0 : 0), z * n * sz); }
+	g.computeVertexNormals();
+	const grp = new THREE.Group(), body = new THREE.Mesh(g, mat); body.castShadow = true; grp.add(body);
+	const cone = new THREE.ConeGeometry(r * 0.17, r * 0.36, 6), parts = [];
+	for (let i = 0; i < tufts; i++) {
+		const u = rnd() * 2 - 1, a = rnd() * 6.28, q = Math.sqrt(1 - u * u), dir = new THREE.Vector3(q * Math.cos(a), u, q * Math.sin(a)), pos = dir.clone().multiply(new THREE.Vector3(r * sx, r * sy, r * sz)).multiplyScalar(0.88);
+		const out = dir.clone(); out.y -= 2.2; out.normalize(); // 털은 몸에 붙어 아래로 처진다(가시처럼 튀지 않게)
+		const c = cone.clone(); c.scale(1, 1, 0.45); c.translate(0, -r * 0.18, 0); c.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), out)); c.translate(pos.x, pos.y, pos.z); parts.push(c);
+	}
+	if (parts.length) { const merged = new THREE.Mesh(mergeGeometries(parts), mat); merged.castShadow = true; grp.add(merged); }
+	return grp;
+}
 export function createMonster(opts = {}) {
-	const k = opts.scale ?? 2.3, m = createPerson('monster', { hold: null });
-	const mat = (c, e = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, emissive: e, emissiveIntensity: e ? 2.2 : 0 });
-	const head = m.userData.head;
+	const k = opts.scale ?? 3.0, root = new THREE.Group();
+	const fur = new THREE.MeshStandardMaterial({ color: 0xffffff, map: furTex(), roughness: 0.95 });
+	const skin = new THREE.MeshStandardMaterial({ color: 0x4a5462, roughness: 0.7 }), dark = new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.6 });
+	const tooth = new THREE.MeshStandardMaterial({ color: 0xf2ead8, roughness: 0.35 }), eyeM = new THREE.MeshStandardMaterial({ color: 0x220800, emissive: 0xffa020, emissiveIntensity: 2.6 });
+	const add = (o, x, y, z, parent = root) => { o.position.set(x, y, z); parent.add(o); return o; };
+	const mesh = (g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = true; return o; };
+	// 다리: 짧고 굵음 + 무릎 + 큰 발
+	const legL = new THREE.Group(), legR = new THREE.Group(); legL.position.set(-0.24, 0.72, 0); legR.position.set(0.24, 0.72, 0);
+	[legL, legR].forEach((l, i) => {
+		add(furBlob(0.2, 1, 1.3, 1, 40, fur, 11 + i), 0, -0.18, 0, l);
+		const knee = new THREE.Group(); knee.position.set(0, -0.38, 0); l.add(knee); l.userData.knee = knee;
+		add(furBlob(0.16, 1, 1.25, 1, 30, fur, 21 + i), 0, -0.14, 0, knee);
+		const foot = add(mesh(new THREE.SphereGeometry(0.15, 14, 10), skin), 0, -0.3, 0.08, knee); foot.scale.set(1.1, 0.45, 1.7);
+		for (let t = -1; t <= 1; t++) add(mesh(new THREE.ConeGeometry(0.025, 0.07, 6), dark), t * 0.06, -0.31, 0.33, knee).rotation.x = Math.PI / 2;
+		root.add(l);
+	});
+	// 몸통: 크고 둥근 배 + 넓은 가슴 + 굽은 어깨
+	const torso = new THREE.Group(); torso.position.set(0, 1.18, 0); root.add(torso);
+	add(furBlob(0.5, 1.15, 1.05, 0.95, 220, fur, 3), 0, -0.12, 0.02, torso); // 배
+	add(furBlob(0.46, 1.35, 0.75, 0.9, 160, fur, 4), 0, 0.28, -0.04, torso); // 가슴·어깨
+	const belly = add(mesh(new THREE.SphereGeometry(0.3, 20, 14), new THREE.MeshStandardMaterial({ color: 0xc4ccd4, map: fur.map, roughness: 1 })), 0, -0.1, 0.32, torso); belly.scale.set(1.1, 1.15, 0.6); // 배 털(조금 어두운 결)
+	// 머리: 어깨에 파묻힌 작은 머리, 어두운 얼굴 + 튀어나온 눈썹뼈 + 빛나는 눈 + 송곳니
+	const head = new THREE.Group(); head.position.set(0, 1.72, 0.06); root.add(head);
+	add(furBlob(0.22, 1.0, 1.05, 1.0, 70, fur, 5), 0, 0.02, -0.02, head);
+	const face = add(mesh(new THREE.SphereGeometry(0.16, 22, 16), skin), 0, -0.02, 0.1, head); face.scale.set(1, 0.95, 0.75);
+	add(mesh(new THREE.BoxGeometry(0.26, 0.05, 0.08), skin), 0, 0.06, 0.2, head).rotation.x = -0.25; // 눈썹뼈
 	for (const sx of [-1, 1]) {
-		const horn = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.26, 8), mat(0xe8dcc0)); horn.position.set(sx * 0.09, 0.14, 0.0); horn.rotation.z = -sx * 0.5; horn.castShadow = true; head.add(horn);
-		const eye = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), mat(0xff2a10, 0xff2a10)); eye.position.set(sx * 0.045, 0.02, 0.1); head.add(eye);
+		add(mesh(new THREE.SphereGeometry(0.026, 10, 8), eyeM), sx * 0.06, 0.02, 0.2, head);
+		add(mesh(new THREE.ConeGeometry(0.018, 0.07, 6), tooth), sx * 0.05, -0.11, 0.2, head).rotation.x = Math.PI; // 송곳니
 	}
-	for (const arm of [m.userData.armL, m.userData.armR]) {
-		for (let i = -1; i <= 1; i++) { const claw = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.1, 6), mat(0xe8dcc0)); claw.position.set(i * 0.025, -0.38, 0.02); claw.rotation.x = Math.PI; arm.userData.fore.add(claw); }
-	}
-	m.scale.setScalar(k); m.userData.monster = true;
-	return m;
+	const mouth = add(mesh(new THREE.BoxGeometry(0.16, 0.035, 0.04), dark), 0, -0.08, 0.205, head);
+	add(mesh(new THREE.SphereGeometry(0.035, 10, 8), skin), 0, -0.02, 0.23, head).scale.set(1.3, 0.8, 0.8); // 코
+	void mouth;
+	// 팔: 무릎까지 내려오는 긴 팔 + 큰 손·발톱
+	const armL = new THREE.Group(), armR = new THREE.Group(); armL.position.set(-0.6, 1.5, 0); armR.position.set(0.6, 1.5, 0);
+	[armL, armR].forEach((a, i) => {
+		const sd = i ? 1 : -1;
+		add(furBlob(0.17, 1, 1.7, 1, 50, fur, 31 + i), 0, -0.26, 0, a);
+		const fore = new THREE.Group(); fore.position.set(0, -0.55, 0); a.add(fore); a.userData.fore = fore;
+		add(furBlob(0.15, 1, 1.7, 1, 44, fur, 41 + i), 0, -0.22, 0, fore);
+		const hand = add(mesh(new THREE.SphereGeometry(0.13, 16, 12), skin), 0, -0.5, 0.02, fore); hand.scale.set(1.1, 1.2, 0.8);
+		for (let t = -1.5; t <= 1.5; t++) add(mesh(new THREE.ConeGeometry(0.022, 0.11, 6), tooth), t * 0.05, -0.65, 0.05, fore).rotation.x = Math.PI - 0.3;
+		a.rotation.z = sd * 0.18; root.add(a);
+	});
+	root.scale.setScalar(k);
+	root.userData = { legL, legR, armL, armR, torso, head, phase: 0, dead: 0, holding: false, monster: true };
+	return root;
 }

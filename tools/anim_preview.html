@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>anim preview</title>
+<style>html,body{margin:0;background:#000;overflow:hidden}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+// 인물 애니메이션 확인용: 상태별 인물을 한 줄로 세우고 정해진 시각의 자세를 렌더링한다(?t=초).
+import * as THREE from 'three';
+import { createPerson, createMonster } from '/src/engine/cast.js';
+import { animateBody } from '/src/engine/anim.js';
+const W = 1280, H = 560, q = new URLSearchParams(location.search), T = +(q.get('t') ?? 0.4);
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.shadowMap.enabled = true; document.body.appendChild(r.domElement);
+const sc = new THREE.Scene(); sc.background = new THREE.Color(0x9ab0c4);
+sc.add(new THREE.HemisphereLight(0xffffff, 0x445544, 1.4)); const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(-4, 8, 6); sun.castShadow = true; sc.add(sun);
+const g = new THREE.Mesh(new THREE.PlaneGeometry(40, 20), new THREE.MeshStandardMaterial({ color: 0x6a6a60 })); g.rotation.x = -Math.PI / 2; g.receiveShadow = true; sc.add(g);
+const rows = [
+	['걷기', createPerson('guard', { hold: 'rifle' }), { speed: 3.2 }],
+	['달리기', createPerson('friend'), { speed: 7 }],
+	['옆걸음', createPerson('guard', { hold: 'rifle' }), { speed: 3, fwd: 0, side: 3 }],
+	['베기', createPerson('friend', { hold: 'katana' }), { speed: 0 }, 'slash'],
+	['예고', createMonster({ scale: 1.2 }), { speed: 0, windup: 0.8 }],
+	['쾅', createMonster({ scale: 1.2 }), { speed: 0 }, 'slam'],
+	['쓰러짐', createPerson('guard', { hold: 'rifle' }), { speed: 0, dead: true }],
+];
+rows.forEach(([, m, st, atk], i) => {
+	m.position.set((i - 3) * 2.1, 0, 0); m.rotation.y = 0.5; sc.add(m);
+	const steps = Math.round(T * 60); for (let k = 0; k < steps; k++) { if (atk && k === 2) m.userData.attack = { kind: atk, t: 0 }; animateBody(m, 1 / 60, st); }
+});
+const cam = new THREE.PerspectiveCamera(38, W / H, 0.1, 100); cam.position.set(0, 2.2, 11); cam.lookAt(0, 1.1, 0);
+r.render(sc, cam); window.__done = true;
+</script>

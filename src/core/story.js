@@ -25,7 +25,7 @@ export const CHAPTERS = [
 			refused: [{ who: '친구', text: "에이, 그러지 말고~ 한 번만! 진짜 딱 세 판만 하자!" }],
 			accepted: [{ who: '나', text: "좋아, 해 보자!" }, { who: '친구', text: "그래야지! 봐주기 없기다!" }] },
 		fight: { mapId: 'foundry', equip: 'katana', only: 'katana', rule: '오늘은 카타나만 사용한다', toWin: 3, botToWin: 3, label: '친구',
-			// 챕터가 갈수록 어려워진다: 1장 카타나 대전은 쉽게(난이도 1, 느리게 벤다), 2장 보안요원은 보통, 3장 보스는 어렵게.
+			// 챕터가 갈수록 어려워진다: 1장 카타나 대전은 쉽게(난이도 1, 느리게 벤다), 2장 보안요원은 보통, 3장 괴물(중간보스)은 더 어렵게(최종 보스는 그보다 위).
 			foe: { name: '친구', cast: 'friend', weapon: 'katana', difficulty: 1, meleeCd: 2.6, hp: 200, color: 0x5a8fd8 } },
 		outro: [
 			{ who: '친구', text: "큭… 많이 늘었네." },
@@ -73,7 +73,7 @@ export const CHAPTERS = [
 			{ who: '나', text: "도, 도망… 아니, 싸워야 해! 총을 들어! Q를 눌러 대시로 피할 수 있어!" },
 		],
 		fight: { mapId: 'cave', equip: 'vx7', toWin: 1, botToWin: 2, label: '괴물', counter: true, versus: '중간보스', ally: true, dash: true, playerSpawn: 'south', rule: 'Q 대시로 내려치기를 피하세요',
-			foe: { name: '괴물', cast: 'monster', weapon: 'smash', difficulty: 5, hp: 300, scale: 1.6, color: 0x5a4a48, stationary: true, post: { x: 0, z: -4 }, slam: { windup: 1.3, radius: 13, trigger: 20 } } },
+			foe: { name: '괴물', cast: 'monster', weapon: 'smash', difficulty: 4, hp: 300, scale: 3.0, color: 0x5a4a48, stationary: true, post: { x: 0, z: -4 }, slam: { windup: 1.3, radius: 13, trigger: 20 } } },
 		outro: [
 			{ who: '내레이션', text: "괴물은 우리 총에도 좀처럼 끄떡하지 않았다. 피가 우리보다 훨씬 많았고, 무기는 없지만 몸 자체가 엄청나게 컸다." },
 			{ who: '친구', text: "멈추지 마! 계속 쏴!!!" },

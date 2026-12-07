@@ -72,7 +72,7 @@ export function buildMountainScape(group, sun) {
 	let acc = 1;
 	return {
 		update(cam, dt) {
-			acc += dt; if (acc >= 0.25) { acc = 0; forest.update(cam.position); }
+			acc += dt; forest.tick(dt); if (acc >= 0.25) { acc = 0; forest.update(cam.position); }
 			if (sun) { sun.position.set(cam.position.x - 40, cam.position.y + 70, cam.position.z + 50); sun.target.position.copy(cam.position); sun.target.updateMatrixWorld(); }
 		},
 	};

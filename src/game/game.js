@@ -7,6 +7,7 @@ import { trailSpot } from '../core/mountain.js';
 import { WEAPONS, SKINS, CATEGORIES } from '../core/weapons.js';
 import { buildArena } from '../engine/arena.js';
 import { createHumanoid, animateHumanoid } from '../engine/humanoid.js';
+import { animateBody } from '../engine/anim.js';
 import { createStoryCine } from '../engine/cine.js';
 import { createPerson, createMonster } from '../engine/cast.js';
 import { RemoteFoe } from './remote.js';
@@ -49,7 +50,8 @@ export class Game {
 		this.nextRound();
 	}
 
-	makeBot(c) { const b = new Bot(c); b.post = c.post ?? null; if (c.scale) { b.height = BODY.height * c.scale; b.hitPad = (c.scale - 1) * 0.3; } return b; }
+	makeBot(c) { const b = new Bot(c); b.post = c.post ?? null; if (c.scale) { b.height = BODY.height * c.scale; b.hitPad = (c.scale - 1) * 0.45; } return b; }
+	meshFor(b) { return b === this.bot ? this.botMesh : this.ally?.bot === b ? this.ally.mesh : this.squad.find(q => q.bot === b)?.mesh; }
 	foeMesh(c) { return c.cast === 'monster' ? createMonster({ scale: c.scale }) : c.cast ? createPerson(c.cast, { hold: c.weapon === 'katana' ? 'katana' : 'rifle' }) : createHumanoid(c.color, c.color); }
 	// 슬램 예고: 바닥에 붉은 원(범위)을 깐다
 	showTele(t) {
@@ -413,6 +415,7 @@ export class Game {
 
 	// 적(봇/표적)에게 피해 (총·근접·단검·폭발·화염 공통). quiet: 지속 피해라 효과음 생략
 	damageBot(total, zone, quiet = false, bot = this.bot) {
+		{ const m = this.meshFor(bot); if (m && total > 0) m.userData.hitT = 0.25; } // 맞으면 움찔
 		if (!bot || !bot.alive || total <= 0) return;
 		bot.hp = Math.max(0, bot.hp - total); this.lastHitZone = zone;
 		this.hud.hitMarker(zone === 'head', bot.hp <= 0); this.hud.damageNumber(total, zone === 'head');
@@ -642,7 +645,7 @@ export class Game {
 		let tgt = null, bd = 1e9; for (const f of foes) { const d = Math.hypot(f.pos.x - me.x, f.pos.z - me.z); if (d < bd) { bd = d; tgt = f; } }
 		const s = a.bot.update(dt, tgt ?? this.player, this.map, live && !!tgt);
 		if (s && s.dirs) {
-			sfx.play(s.weapon.id, { gain: 0.35 });
+			sfx.play(s.weapon.id, { gain: 0.35 }); a.mesh.userData.recoil = 1;
 			for (const dir of s.dirs) {
 				const hit = hitscanAny(s.origin, dir, s.weapon.range, this.map.solids, foes, 0);
 				this.fx.tracer(new THREE.Vector3(s.origin.x, s.origin.y, s.origin.z), new THREE.Vector3(hit.point.x, hit.point.y, hit.point.z), s.weapon.tracer);
@@ -653,13 +656,14 @@ export class Game {
 
 	// 근접 봇(카타나)의 베기: 사거리 안이면 플레이어에게 피해, 팔을 휘두르는 연출
 	botMelee(s, b = this.bot) {
-		const mesh = b === this.bot ? this.botMesh : this.squad.find(q => q.bot === b)?.mesh; if (mesh) mesh.userData.swing = s.slam ? 0.5 : 0.28;
+		const mesh = this.meshFor(b); if (mesh) mesh.userData.attack = { kind: s.slam ? 'slam' : 'slash', t: 0 };
 		sfx.play('knife');
 		const p = this.player, dx = p.pos.x - b.pos.x, dz = p.pos.z - b.pos.z;
 		if (Math.hypot(dx, dz) <= s.reach + 0.3 && p.alive && p.pos.y < b.pos.y + 1.2) { this.damagePlayer(s.dmg, { x: b.pos.x, z: b.pos.z }); sfx.play('hurt'); }
 	}
 
 	botShoot(s, b = this.bot) {
+		{ const m = this.meshFor(b); if (m) m.userData.recoil = 1; } // 사격 반동 동작
 		const p = this.player, eye = s.origin;
 		const dist = Math.hypot(p.pos.x - eye.x, p.pos.z - eye.z);
 		const pan = clamp(this.relPan(eye), -1, 1);
@@ -750,9 +754,14 @@ export class Game {
 		// 봇
 		for (const d of this.dummies) { d.mesh.position.set(d.pos.x, 0, d.pos.z); if (d.board) d.mesh.rotation.x += ((d.alive ? 0 : -1.45) - d.mesh.rotation.x) * Math.min(1, dt * 10); else animateHumanoid(d.mesh, dt, d.spd, !d.alive); }
 		const sync = (mesh, b) => {
-			mesh.position.set(b.pos.x, b.pos.y, b.pos.z); mesh.rotation.y = b.yaw;
-			animateHumanoid(mesh, dt, b.speed, !b.alive);
-			const sw = mesh.userData; sw.swing = Math.max(0, (sw.swing ?? 0) - dt); mesh.userData.armR.rotation.x = -1.2 + b.pitch * 0.8 - Math.sin(sw.swing / 0.28 * Math.PI) * 1.1; mesh.userData.head.rotation.x = -b.pitch * 0.5;
+			mesh.position.set(b.pos.x, b.pos.y, b.pos.z);
+			// 모델 정면(+z)이 조준 방향(-sin yaw, -cos yaw)을 보도록 yaw+π. 몸 돌리기는 부드럽게
+			const want = b.yaw + Math.PI, dy = ((want - mesh.rotation.y + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+			mesh.rotation.y += Math.abs(dy) > 2.5 ? dy : dy * Math.min(1, dt * 14);
+			const vx = b.vel?.x ?? 0, vz = b.vel?.z ?? 0, vs = Math.hypot(vx, vz), sp = vs > 0.05 ? vs : (b.speed ?? 0), sl = b.cfg?.slam;
+			animateBody(mesh, dt, { speed: sp, fwd: vs > 0.05 ? -vx * Math.sin(b.yaw) - vz * Math.cos(b.yaw) : sp, side: vs > 0.05 ? vx * Math.cos(b.yaw) - vz * Math.sin(b.yaw) : 0,
+				air: b.onGround === false && !b.cfg?.stationary, dead: !b.alive, pitch: b.pitch, windup: sl && b.windupT > 0 ? 1 - b.windupT / sl.windup : 0 });
+			mesh.userData.head.rotation.x = -b.pitch * 0.5;
 		};
 		if (this.botMesh && bot) sync(this.botMesh, bot);
 		for (const q of this.squad) sync(q.mesh, q.bot);

@@ -43,7 +43,7 @@ export function createStoryCine(scene, spec = {}) {
 		const bone = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.03, 0.26, 10), metal); bone.position.set(0, -0.13, 0); bone.castShadow = true; fore.add(bone);
 		for (let i = 0; i < 3; i++) { const w = new THREE.Mesh(new THREE.CapsuleGeometry(0.004, 0.14, 3, 5), new THREE.MeshStandardMaterial({ color: [0xd03a2a, 0x2a6ad0, 0xe0c030][i] })); w.position.set((i - 1) * 0.02, -0.3, 0.01); w.rotation.z = (i - 1) * 0.5; fore.add(w); }
 		const sp = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), glow); sp.position.set(0, -0.26, 0.03); fore.add(sp); arm.userData.spark = sp;
-		arm.rotation.z = -0.35; fore.rotation.x = -0.6; // 팔이 축 늘어짐
+		arm.rotation.z = -0.35; fore.rotation.x = -0.6; arm.userData.broken = true; // 팔이 축 늘어짐(애니메이션이 덮어쓰지 않게 표시)
 	}
 	const headOf = n => { const c = chars[n]; return c ? new V3(c.pos.x, 1.62, c.pos.z) : new V3(X, 1.6, 2); };
 	const camFor = (kind, who, s) => {
