@@ -77,6 +77,14 @@ const SOUNDS = {
 	land: (d, t) => { noise(d, t, 0.12, 500, 120, 1, 0.6); tone(d, t, 0.1, 90, 40, 0.5); },
 	slide: (d, t) => noise(d, t, 0.6, 1800, 400, 1, 0.3, 'bandpass'),
 	step: (d, t) => noise(d, t, 0.06, 900, 300, 1, 0.18),
+	// 눈 밟는 소리(서벅서벅): 짧은 고음 알갱이 여러 개 + 낮은 눌림
+	snowstep: (d, t) => {
+		noise(d, t, 0.09, 500, 160, 0.8, 0.16);
+		for (let i = 0; i < 5; i++) {
+			const dt = i * 0.018 + Math.random() * 0.012, f = 2200 + Math.random() * 2600;
+			noise(d, t + dt, 0.025 + Math.random() * 0.02, f, f * 0.6, 2.5, 0.11 + Math.random() * 0.06, 'bandpass');
+		}
+	},
 	beep: (d, t) => tone(d, t, 0.12, 880, 880, 0.3, 'sine'),
 	go: (d, t) => { tone(d, t, 0.3, 1320, 1320, 0.35, 'sine'); tone(d, t, 0.3, 1760, 1760, 0.15, 'sine'); },
 	win: (d, t) => { [523, 659, 784, 1047].forEach((f, i) => tone(d, t + i * 0.12, 0.25, f, f, 0.3, 'triangle')); },

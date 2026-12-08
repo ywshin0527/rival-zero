@@ -458,9 +458,11 @@ export class Game {
 			case 'jump': sfx.play('jump'); break;
 			case 'land': sfx.play('land'); this.shake = Math.min(0.6, e.v * 0.03); break;
 			case 'slide': sfx.play('slide'); break;
-			case 'step': sfx.play('step', { gain: 0.8 }); break;
+			case 'step': sfx.play(this.onSnow() ? 'snowstep' : 'step', { gain: 0.8 }); break;
 		}
 	}
+
+	onSnow() { const th = this.map && this.map.theme; return !!th && th.floor === 'snow'; }
 
 	playerShoot({ spread, weapon }) {
 		const p = this.player, aim = p.aimAngles();
