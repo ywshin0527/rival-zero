@@ -2,8 +2,8 @@ import { shellMesh } from '../engine/shell.js';
 import * as THREE from 'three';
 import { buildMap, buildLobby, caveRoof } from '../core/maps.js';
 import { RULES, damageFor, roundOutcome, matchWinner, matchReward, rankedDelta, rankedBotDelta, isBackstab, clamp, currentSpread, explosionDamage, meleeHit, reflectVelocity, stepProjectile } from '../core/rules.js';
-import { hasLineOfSight, BODY } from '../core/collision.js';
-import { trailSpot, bridgeSite } from '../core/mountain.js';
+import { hasLineOfSight, BODY, moveBody } from '../core/collision.js';
+import { trailSpot, bridgeSite, journeySpot } from '../core/mountain.js';
 import { WEAPONS, SKINS, CATEGORIES } from '../core/weapons.js';
 import { buildArena } from '../engine/arena.js';
 import { createHumanoid, animateHumanoid } from '../engine/humanoid.js';
@@ -48,6 +48,48 @@ export class Game {
 		sfx.startAmbient(cfg.mapId === 'vault' ? 'vault' : 'foundry');
 		this.hud.showHud(true); this.hud.setBot(cfg.bot.name); this.counterLabel();
 		this.nextRound();
+	}
+
+	// ---------- 여정 탐험: 맵을 직접 걸어 목표 지점까지(적 없음, 친구가 따라온다) ----------
+	startExplore(cfg) {
+		this.stopMatch();
+		this.cfg = { ...cfg, explore: true }; this.map = buildMap(cfg.mapId); this.arena = buildArena(this.rd.scene, this.map);
+		const st = journeySpot(cfg.from), goal = journeySpot(cfg.to);
+		this.player.loadout = cfg.loadout; this.player.weaponId = cfg.loadout[0]; this.player.prevId = cfg.loadout[1];
+		this.player.resetRound({ x: st.x, z: st.z, yaw: st.yaw }, 1, true); this.player.pos.y = st.y;
+		this.viewmodel.set(this.player.weapon, this.skinFor(this.player.weaponId));
+		const mesh = createPerson('friend', { hold: 'rifle' }); this.rd.scene.add(mesh);
+		const fs = trailSpot(cfg.from.t ?? 0, 2.2), fb = { pos: { x: fs.x, y: fs.y, z: fs.z }, vel: { x: 0, y: 0, z: 0 }, height: BODY.height, onGround: true, yaw: st.yaw, pitch: 0, alive: true, speed: 0, cfg: {} };
+		this.ally = { bot: fb, mesh, follow: true };
+		// 목표 표시: 하늘로 솟는 빛기둥 + 바닥 고리
+		const gm = new THREE.Group(), beamM = new THREE.MeshBasicMaterial({ color: 0xffd060, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending });
+		const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 60, 16, 1, true), beamM); beam.position.y = 30; gm.add(beam);
+		const ring = new THREE.Mesh(new THREE.RingGeometry(2.6, 3, 40), new THREE.MeshBasicMaterial({ color: 0xffd060, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.15; gm.add(ring);
+		gm.position.set(goal.x, goal.y, goal.z); this.rd.scene.add(gm);
+		this.goal = { x: goal.x, z: goal.z, r: cfg.to.cave ? 7 : 5, mesh: gm, beam, ring, label: cfg.goal, t: 0 };
+		sfx.startAmbient('foundry'); this.hud.showHud(true); this.hud.lobby(true); this.hud.objective(cfg.goal, null);
+		this.hud.banner(cfg.title ?? '', cfg.goal, 2.4); this.state = 'explore';
+	}
+	updateExplore(dt) {
+		const { input, player } = this, g = this.goal;
+		player.update(dt, input, this.map.colliders, this.settings.sens, true);
+		for (const e of player.events) if (e.type !== 'shot') this.playerEvent(e);
+		player.hp = RULES.maxHealth; player.alive = true;
+		// 친구: 내 뒤 옆으로 따라 걷는다(멀어지면 뛰어서)
+		const f = this.ally?.bot;
+		if (f) {
+			const bx = player.pos.x + Math.sin(player.yaw) * 2.2 + Math.cos(player.yaw) * 1.6, bz = player.pos.z + Math.cos(player.yaw) * 2.2 - Math.sin(player.yaw) * 1.6;
+			const dx = bx - f.pos.x, dz = bz - f.pos.z, d = Math.hypot(dx, dz), sp = d > 6 ? RULES.walkSpeed * 1.35 : d > 1 ? RULES.walkSpeed * Math.min(1, d / 3) : 0;
+			f.vel.x += ((d > 0.01 ? dx / d : 0) * sp - f.vel.x) * Math.min(1, dt * 6); f.vel.z += ((d > 0.01 ? dz / d : 0) * sp - f.vel.z) * Math.min(1, dt * 6); f.vel.y -= RULES.gravity * dt;
+			moveBody(f, dt, this.map.colliders);
+			if (d > 25) { f.pos.x = bx; f.pos.z = bz; f.pos.y = this.map.solids.terrain ? this.map.solids.terrain(bx, bz) : 0; } // 너무 멀어지면 곁으로
+			const v = Math.hypot(f.vel.x, f.vel.z); f.speed = v; if (v > 0.4) f.yaw = Math.atan2(-f.vel.x, -f.vel.z); else f.yaw = Math.atan2(-(player.pos.x - f.pos.x), -(player.pos.z - f.pos.z));
+		}
+		g.t += dt; g.ring.scale.setScalar(1 + Math.sin(g.t * 3) * 0.08); g.beam.material.opacity = 0.25 + Math.sin(g.t * 2) * 0.1;
+		const dist = Math.hypot(player.pos.x - g.x, player.pos.z - g.z);
+		this.hud.objective(g.label, dist);
+		this.render(dt, true); input.endFrame();
+		if (dist <= g.r) { this.state = 'idle'; this.hud.objective(null); this.input.unlock(); sfx.play('go'); this.onExploreDone?.(); }
 	}
 
 	makeBot(c) { const b = new Bot(c); b.post = c.post ?? null; if (c.scale) { b.height = BODY.height * c.scale; b.hitPad = (c.scale - 1) * 0.45; } return b; }
@@ -222,7 +264,7 @@ export class Game {
 		if (this.cine) { this.cine.dispose(); this.cine = null; }
 		if (this.arena) { this.arena.dispose(); this.arena = null; }
 		if (this.botMesh) { this.rd.scene.remove(this.botMesh); this.botMesh = null; }
-		for (const q of this.squad) this.rd.scene.remove(q.mesh); this.squad = []; if (this.ally) this.rd.scene.remove(this.ally.mesh); this.ally = null; this.hideTele(); this.clearHazards(); this.player.dashEnabled = false;
+		for (const q of this.squad) this.rd.scene.remove(q.mesh); this.squad = []; if (this.ally) this.rd.scene.remove(this.ally.mesh); this.ally = null; if (this.goal) { this.rd.scene.remove(this.goal.mesh); this.goal = null; this.hud.objective(null); } this.hideTele(); this.clearHazards(); this.player.dashEnabled = false;
 		this.clearLobby(); this.clearThrown(); this.fx.clear(); sfx.stopAmbient(); this.state = 'idle'; this.hud.showHud(false); this.hud.lobby(false); this.bot = null;
 	}
 
@@ -356,7 +398,7 @@ export class Game {
 		if (this.cfg.mode === 'snow') Object.assign(reward, snowReward(won));
 		this.state = 'matchEnd'; sfx.play(won ? 'win' : 'lose');
 		this.input.unlock();
-		this.onMatchEnd?.({ won, ...reward, ranked: !!this.cfg.ranked, kills: this.stats.kills, deaths: this.stats.deaths, headshots: this.stats.headshots, wins: { ...this.wins }, chapterIndex: this.cfg.chapterIndex });
+		this.onMatchEnd?.({ won, ...reward, ranked: !!this.cfg.ranked, kills: this.stats.kills, deaths: this.stats.deaths, headshots: this.stats.headshots, wins: { ...this.wins }, chapterIndex: this.cfg.chapterIndex, journeyStep: this.cfg.journeyStep });
 	}
 
 	// ---------- 매 프레임 ----------
@@ -370,6 +412,7 @@ export class Game {
 		}
 		if (this.state === 'cine') { this.cine?.update(dt, this.rd.camera); this.arena?.update(dt); this.rd.render(dt); input.endFrame(); return; }
 		if (this.state === 'lobby') { this.updateLobby(dt); return; }
+		if (this.state === 'explore' && !this.paused) { this.updateExplore(dt); return; }
 		if (this.online && this.state !== 'matchEnd' && this.state !== 'idle') { this.updateOnline(dt); return; }
 		if (this.state === 'idle' || this.state === 'matchEnd' || this.paused) { this.render(dt, false); input.endFrame(); return; }
 		const live = this.state === 'live';

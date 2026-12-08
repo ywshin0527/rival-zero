@@ -101,8 +101,8 @@ test('스토리 데이터 참조 검증', () => {
 		assert.ok(MAP_IDS.includes(c.scene.mapId), c.id);
 		if (c.fight) { assert.ok(MAP_IDS.includes(c.fight.mapId), c.id); assert.ok(WEAPONS[c.fight.equip] && WEAPONS[c.fight.foe.weapon], c.id); }
 		if (c.fight) assert.ok(c.fight.foe.difficulty >= 1 && c.fight.foe.difficulty <= 8);
-		for (const l of [...c.intro, ...(c.outro ?? [])]) if (l.act) { const [n, what] = l.act.split(':'); assert.ok(CAST[n] && ['robot', 'shoot', 'fall'].includes(what), l.act); } // 컷신 act 검증
-		for (const l of [...c.intro, ...(c.before ?? []), ...(c.outro ?? []), ...(c.choice?.refused ?? []), ...(c.choice?.accepted ?? [])]) assert.ok(CAST[l.who] || ['내레이션', 'SYSTEM'].includes(l.who), l.who);
+		for (const l of [...c.intro, ...(c.outro ?? [])]) if (l.act) { const [n, what] = l.act.split(':'); assert.ok(CAST[n] && ['robot', 'shoot', 'fall', 'bleed'].includes(what), l.act); } // 컷신 act 검증
+		for (const l of [...c.intro, ...(c.memory ?? []), ...(c.before ?? []), ...(c.outro ?? []), ...(c.choice?.refused ?? []), ...(c.choice?.accepted ?? [])]) assert.ok(CAST[l.who] || ['내레이션', 'SYSTEM'].includes(l.who), l.who);
 	}
 	assert.equal(CHAPTERS[0].fight.toWin, 3); assert.equal(CHAPTERS[0].fight.botToWin, 3); assert.ok(CHAPTERS[0].choice);
 	assert.equal(CHAPTERS[0].fight.only, 'katana'); // 챕터 1은 카타나만
@@ -531,4 +531,19 @@ test('동굴 맵: 박스 벽 없이 둥근 투명 경계, 걸어서 벽까지 �
 	for (let i = 0; i < 600; i++) { b.vel.x = 7; moveBody(b, 1 / 60, m.colliders); }
 	assert.ok(b.pos.x > 25 && b.pos.x <= 30.01 && m.colliders.zone(b.pos.x, b.pos.z));
 	assert.ok(caveRoof(0, 0) > 20 && caveRoof(29, 0) < caveRoof(0, 0)); // 가운데가 가장 높은 돔
+});
+
+test('이어지는 여정: 단계마다 저장·진행률, 예전 챕터 저장 이전, 다시 보기는 진행 안 바꿈', async () => {
+	const { JOURNEY, journeyPercent, journeyFromChapter } = await import('../src/core/story.js');
+	const { advanceJourney, journeyStep } = await import('../src/core/progress.js');
+	assert.equal(journeyPercent(0), 0); assert.ok(journeyPercent(JOURNEY.length) < 100 && journeyPercent(JOURNEY.length) > 50); // 뒷이야기는 준비 중
+	for (let i = 1; i <= JOURNEY.length; i++) assert.ok(journeyPercent(i) > journeyPercent(i - 1));
+	for (const s of JOURNEY) { if (s.kind !== 'explore') assert.ok(CHAPTERS[s.ch]); if (s.kind === 'cine') assert.ok(CHAPTERS[s.ch][s.lines]?.length); if (s.kind === 'fight') assert.ok(CHAPTERS[s.ch].fight); }
+	assert.ok(JOURNEY.filter(s => s.kind === 'explore').length >= 2 && JOURNEY.some(s => s.kind === 'explore' && s.to.cave)); // 직접 걸어 올라가 동굴을 찾는다
+	assert.ok(CHAPTERS[0].memory.length >= 5); // 아빠와의 추억
+	assert.ok(CHAPTERS[3].intro.some(l => l.act === '친구:bleed'));
+	const s0 = defaultSave(); assert.equal(journeyStep(s0), 0);
+	assert.equal(journeyStep({ ...s0, story: 2 }), journeyFromChapter(2)); assert.equal(JOURNEY[journeyFromChapter(2)].id, 'climb2');
+	const s1 = advanceJourney(s0, 0); assert.equal(journeyStep(s1), 1); assert.equal(journeyStep(advanceJourney(s1, 0)), 1); // 다시 본 단계는 그대로
+	const s2 = applyResult(s1, { won: true, rp: 0, coins: 0, kills: 1, deaths: 0, headshots: 0, journeyStep: 1 }); assert.equal(journeyStep(s2), 2);
 });

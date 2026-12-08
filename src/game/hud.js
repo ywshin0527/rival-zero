@@ -24,6 +24,8 @@ export function createHud() {
 		setToWin(n, b = n) { toWin = n; botToWin = b; },
 		lobby(v) { el.hud.classList.toggle('lobby', v); document.body.classList.toggle('in-lobby', v); },
 		showHud(v) { el.hud.classList.toggle('hidden', !v); },
+		// 여정 탐험 목표: 문구 + 남은 거리(m). text가 없으면 숨긴다
+		objective(text, dist) { const o = document.getElementById('objective'); o.classList.toggle('hidden', !text); if (!text) return; o.firstElementChild.textContent = text; o.lastElementChild.textContent = dist == null ? '' : `▲ ${Math.round(dist)}m`; },
 		setBot(name) { el.botName.textContent = name; },
 		round(n, wins) {
 			const pips = (w, n) => Array.from({ length: n }, (_, i) => `<i class="${i < w ? 'on' : ''}"></i>`).join('');

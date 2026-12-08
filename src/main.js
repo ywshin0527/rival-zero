@@ -5,9 +5,9 @@ import { Input } from './game/input.js';
 import { createHud } from './game/hud.js';
 import { Game } from './game/game.js';
 import { createUi } from './game/ui.js';
-import { CHAPTERS } from './core/story.js';
+import { CHAPTERS, journeyPercent } from './core/story.js';
 import { SNOW } from './core/snow.js';
-import { loadSave, writeSave, applyResult, clearChapter, defaultSave, loadoutList, rollDaily, openSecretCase } from './core/progress.js';
+import { loadSave, writeSave, applyResult, clearChapter, advanceJourney, journeyStep, defaultSave, loadoutList, rollDaily, openSecretCase } from './core/progress.js';
 import { unseenPatches, latestPatch, nextPatchAt } from './core/patchnotes.js';
 import { rankFor, isPlacing, rankLabel } from './core/rules.js';
 import { claimEvents } from './core/events.js';
@@ -65,7 +65,7 @@ function schedulePatchPopup() {
 		schedulePatchPopup();
 	}, Math.min(at - Date.now() + 500, 2 ** 31 - 1));
 }
-let lastCfg = null, lastChapter = null;
+let lastCfg = null, lastChapter = null, lastJourney = null;
 const lobbyEl = document.getElementById('lobby');
 // 로비 오버레이/입력 전환: 다른 화면(무기고 등)이 열리면 로비 입력을 멈춘다
 function lobbyFocus(v) {
@@ -105,13 +105,20 @@ const ui = createUi({
 	cineAct: a => game.cineAct(a),
 	cineEnd: mapId => game.menuScene(mapId),
 	clearChapter: i => { save = clearChapter(save, i); persist(); },
+	journeyDone: i => { save = advanceJourney(save, i); persist(); ui.saveToast(`💾 저장됨 · ${journeyPercent(journeyStep(save))}% 완료`); },
+	startExplore: (cfg, done) => {
+		sfx.resumeAudio(); lobbyEl.classList.add('hidden'); ui.hideAll();
+		const lo = loadoutList(save); game.onExploreDone = () => { input.enabled = false; done(); };
+		game.startExplore({ ...cfg, skin: save.skin, weaponSkins: save.weaponSkins, loadout: ['vx7', ...lo.filter(id => id !== 'vx7')].slice(0, 4) });
+		input.enabled = true; input.lock();
+	},
 });
 
 function startMatch(cfg) {
 	sfx.resumeAudio(); lobbyEl.classList.add('hidden');
 	const lo = cfg.mode === 'snow' ? ['snowball'] : loadoutList(save);
 	lastCfg = { ...cfg, skin: save.skin, weaponSkins: save.weaponSkins, loadout: cfg.only ? [cfg.only] : cfg.equip ? [cfg.equip, ...lo.filter(id => id !== cfg.equip)].slice(0, 4) : lo, myRp: save.rp, placing: isPlacing(save.rankedPlayed) };
-	lastChapter = cfg.chapterIndex ?? null;
+	lastChapter = cfg.chapterIndex ?? null; lastJourney = cfg.journeyStep ?? null;
 	ui.hideAll();
 	game.startMatch(lastCfg);
 	input.enabled = true; input.lock();
@@ -140,13 +147,14 @@ game.onMatchEnd = (r) => {
 	save = applyResult(save, r); persist();
 	game.menuScene('vault');
 	const cleared = r.won && r.chapterIndex !== undefined && r.chapterIndex === before;
-	const finish = () => ui.result(r, r.won && r.chapterIndex !== undefined && (save.story ?? 0) < CHAPTERS.length);
+	if (r.won && r.journeyStep !== undefined) ui.saveToast(`💾 저장됨 · ${journeyPercent(journeyStep(save))}% 완료`);
+	const finish = () => ui.result(r, r.won && r.journeyStep !== undefined);
 	if (r.won && r.chapterIndex !== undefined) ui.chapterOutro(r.chapterIndex, finish); // 챕터를 이길 때마다 마무리 컷신 (다시 깨도 나온다)
 	else finish();
 };
 
 input.onLockChange = (locked) => {
-	if (!locked && ['live', 'countdown', 'roundEnd'].includes(game.state)) { game.paused = true; ui.show('pause'); }
+	if (!locked && ['live', 'countdown', 'roundEnd', 'explore'].includes(game.state)) { game.paused = true; ui.show('pause'); }
 };
 // ---- 사격장 안: 모든 무기 무료 체험 ----
 const trialBtn = document.getElementById('lb-trial'), trialEl = document.getElementById('trial'), trialGrid = document.getElementById('tr-grid');
@@ -186,7 +194,7 @@ document.getElementById('p-resume').onclick = resume;
 document.getElementById('p-quit').onclick = () => { const f = game.forfeitResult(); if (f) { save = applyResult(save, f); persist(); } game.stopMatch(); game.paused = false; input.enabled = false; toMenu(); };
 document.getElementById('r-menu').onclick = () => toMenu();
 document.getElementById('r-retry').onclick = () => { if (lastCfg) startMatch(lastCfg); };
-document.getElementById('r-next').onclick = () => { if (lastChapter !== null) ui.startChapter(Math.min(save.story ?? 0, CHAPTERS.length - 1)); };
+document.getElementById('r-next').onclick = () => { if (lastJourney !== null) ui.runJourney(lastJourney + 1); else if (lastChapter !== null) ui.startChapter(Math.min(save.story ?? 0, CHAPTERS.length - 1)); };
 document.addEventListener('pointerdown', () => sfx.resumeAudio(), { once: true });
 
 await preloadWeaponModels();

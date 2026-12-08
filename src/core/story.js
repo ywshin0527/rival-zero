@@ -12,6 +12,16 @@ export const NARRATOR_NAMES = ['SYSTEM', '내레이션'];
 export const CHAPTERS = [
 	{ id: 'c1', title: '아빠의 행방불명', sub: '카타나 연습 대전', color: 0x7ad8ff,
 		scene: { mapId: 'foundry', mood: 'dawn', cast: ['친구'] },
+		// 왜 아빠가 그리운지: 이야기 맨 앞의 추억 장면(주인공 혼자, 해 질 녘)
+		memory: [
+			{ who: '내레이션', text: "어릴 적, 아빠는 주말마다 나를 데리고 뒷산에 올랐다. 내 손을 꼭 잡고, 내가 지치면 업어 주면서." },
+			{ who: '내레이션', text: "산꼭대기에 오르면 아빠는 늘 같은 말을 했다. \"높은 곳에 서면, 지켜야 할 것들이 다 보인단다.\"" },
+			{ who: '내레이션', text: "카타나를 쥐는 법도, 넘어져도 다시 일어나는 법도 전부 아빠가 가르쳐 줬다. 내가 이기면 아빠는 나보다 더 크게 웃었다." },
+			{ who: '내레이션', text: "전쟁터로 떠나던 날 새벽, 아빠는 내 머리를 쓰다듬으며 약속했다. \"금방 돌아올게. 그때까지 네가 우리 집을 지켜 줘.\"" },
+			{ who: '내레이션', text: "그게 아빠의 마지막 목소리였다. 아빠가 깎아 준 낡은 목검은 아직도 내 방 벽에 걸려 있다." },
+			{ who: '나', text: "아빠… 보고 싶어요. 금방 온다고 약속했잖아요." },
+			{ who: '나', text: "기다리기만 하진 않을 거예요. 내가 찾으러 갈게요." },
+		],
 		intro: [
 			{ who: '내레이션', text: "우리 아빠는 군인이다. 그런데 이번에 일어난 전쟁 이후, 아빠는 행방불명이 됐다." },
 			{ who: '나', text: "아빠는 꼭 살아 계실 거야. 그때까지 나도 강해져야 해." },
@@ -95,13 +105,35 @@ export const CHAPTERS = [
 			{ who: '내레이션', text: "부서진 팔 속에서는 피도 뼈도 아닌, 금속과 끊어진 전선이 불꽃을 튀겼다. 친구의 팔은 로봇이었다.", act: '괴물:fall' },
 			{ who: '나', text: "너… 그 팔… 뭐야? 너, 사람이 아니었어…?" },
 			{ who: '내레이션', text: "나는 너무 놀란 나머지, 반사적으로 총을 쏘고 말았다.", act: '나:shoot' },
-			{ who: '내레이션', text: "총알은 친구의 심장에 정확히 맞았다." },
-			{ who: '친구', text: "…놀라게 해서… 미안해." },
-			{ who: '내레이션', text: "친구는 그대로 쓰러졌다. 그리고 다시는 움직이지 않았다.", act: '친구:fall' },
+			{ who: '내레이션', text: "총알은 친구의 심장에 정확히 맞았다. 친구는 가슴을 움켜쥐었고, 손가락 사이로 붉은 피가 번져 나왔다.", act: '친구:bleed' },
+			{ who: '친구', text: "…놀라게 해서… 미안해. 나… 사람이 되고… 싶었는데…" },
+			{ who: '내레이션', text: "친구는 비틀거리다 무릎이 꺾이며 쓰러졌다. 바닥에 피가 천천히 번져 갔다. 그리고 다시는 움직이지 않았다.", act: '친구:fall' },
 			{ who: '나', text: "아… 아아… 내가… 내가 무슨 짓을…" },
 			{ who: '내레이션', text: "아빠도, 하나뿐인 친구도. 나는 모든 것을 잃었다. 깊은 절망감이 나를 덮쳤다." },
 		] },
 ];
+// ---- 이어지는 여정(챕터 선택 대신): 단계를 차례로 진행하고, 단계를 마칠 때마다 자동 저장 + 진행률(%) ----
+// kind: cine(컷신) / fight(전투, pre 컷신 → 전투 → 이기면 outro) / explore(맵을 직접 걸어서 목표 지점까지)
+// explore.from/to: { t, off } 산길 위치 또는 { cave: true } 동굴 입구. w = 진행률 가중치. 이어질 이야기(준비 중)는 JOURNEY_PLANNED.
+export const JOURNEY = [
+	{ id: 'memory', kind: 'cine', ch: 0, lines: 'memory', title: '아빠와의 추억', scene: { mapId: 'foundry', mood: 'dusk', cast: [] }, w: 3 },
+	{ id: 'duel', kind: 'fight', ch: 0, pre: ['intro', 'choice'], title: '친구와 카타나 연습', w: 10 },
+	{ id: 'news', kind: 'cine', ch: 1, lines: 'intro', title: '신문 기사', w: 2 },
+	{ id: 'climb1', kind: 'explore', mapId: 'mountain', from: { t: 0.004, off: 0 }, to: { t: 0.036, off: 0 }, title: '산 입구로', goal: '산길을 따라 올라가세요', w: 5 },
+	{ id: 'guards', kind: 'fight', ch: 1, pre: ['before'], title: '산 입구의 보안요원', w: 10 },
+	{ id: 'climb2', kind: 'explore', mapId: 'mountain', from: { t: 0.062, off: 0 }, to: { cave: true }, title: '산길을 올라 동굴로', goal: '산길을 올라 동굴을 찾으세요', w: 12 },
+	{ id: 'cave', kind: 'fight', ch: 2, pre: ['intro'], title: '동굴의 괴물', w: 12 },
+	{ id: 'loss', kind: 'cine', ch: 3, lines: 'intro', title: '다 잃은 나', w: 6 },
+];
+export const JOURNEY_PLANNED = 40; // 아직 만들지 않은 뒷이야기의 몫(진행률 계산용)
+// 진행률: 마친 단계 가중치 / (전체 + 준비 중) → 0~100 정수
+export function journeyPercent(done) {
+	const all = JOURNEY.reduce((a, s) => a + s.w, 0) + JOURNEY_PLANNED, got = JOURNEY.slice(0, Math.max(0, Math.min(done, JOURNEY.length))).reduce((a, s) => a + s.w, 0);
+	return Math.round(got / all * 100);
+}
+// 예전 저장(챕터 번호 story)을 여정 단계로: 챕터 n을 깼으면 그 챕터 다음 단계부터
+export function journeyFromChapter(story = 0) { return [0, 2, 5, 7, 8][Math.max(0, Math.min(4, story))]; }
+
 // 아직 열리지 않은 챕터 (제목은 이야기가 정해지면 채운다)
 export const COMING_CHAPTERS = 3;
 export const TOTAL_CHAPTERS = CHAPTERS.length + COMING_CHAPTERS;

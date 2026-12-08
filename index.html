@@ -12,6 +12,7 @@
 <canvas id="game"></canvas>
 
 <div id="hud" class="hidden">
+	<div id="objective" class="hidden"><b></b><span></span></div>
 	<div id="scope" class="hidden"></div>
 	<div id="reddot" class="rd hidden"><i class="ring"></i><i class="cx"></i><i class="cy"></i><i class="ch"></i><i class="bk"></i><i class="dm"></i><i class="tt"></i><i class="dot"></i></div>
 	<div id="crosshair"><i class="l"></i><i class="r"></i><i class="t"></i><i class="b"></i><i class="dot"></i><div id="hitmarker"></div></div>
@@ -64,7 +65,8 @@
 			<textarea id="ac-code" rows="3" placeholder="SHOTTER1.…"></textarea><button id="ac-import">불러오기</button></details>
 		<div id="ac-status"></div>
 	</section>
-	<section id="s-story" class="screen hidden"><h2>스토리 모드</h2><div id="chapters" class="cards"></div><button class="back" data-go="menu">← 뒤로</button></section>
+	<section id="s-story" class="screen hidden"><h2>스토리</h2><div id="journey"></div><button class="back" data-go="menu">← 뒤로</button></section>
+	<div id="save-toast" class="hidden"></div>
 	<section id="s-modes" class="screen hidden"><h2>모드 선택</h2>
 		<div class="mode-cards">
 			<button class="mode" data-go="online"><b>⚔ 대전</b><span>랭크전 · 친선전(방 코드) · 퀵 매치</span></button>

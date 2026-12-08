@@ -122,6 +122,9 @@ export function scatter() {
 }
 
 // 지형 맵 정의(충돌·AI에 필요한 것): 스폰, 웨이포인트(산길 위), 줄기 충돌 상자.
+// 여정 탐험 지점: { t, off } 산길 위치 또는 { cave: true } 동굴 입구 앞
+export function journeySpot(p) { return p.cave ? trailSpot(MOUNTAIN.caveT, 2.5) : trailSpot(p.t, p.off ?? 0); }
+
 // 나무 다리: 비탈(위쪽 from)에서 산길 위를 건너 아래쪽(to) 망루까지. 상판 높이 y, 양 끝 a·b, 방향 yaw.
 export function bridgeSite() {
 	const B = MOUNTAIN.bridge, a = trailSpot(B.t, B.from), b = trailSpot(B.t, B.to), y = trailSpot(B.t, 0).y + B.lift;
