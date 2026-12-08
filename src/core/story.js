@@ -53,8 +53,8 @@ export const CHAPTERS = [
 			squad: [
 				{ name: '보안요원', cast: 'guard', weapon: 'katana', difficulty: 3, hp: 200, post: { t: 0.047, off: 2 } },
 				{ name: '보안요원', cast: 'guard', weapon: 'katana', difficulty: 3, hp: 200, post: { t: 0.056, off: 0 } },
-				{ name: '보안요원', cast: 'guard', weapon: 'vx7', difficulty: 3, hp: 200, stationary: true, high: true, post: { t: 0.07, off: 9 } },
-				{ name: '보안요원', cast: 'guard', weapon: 'vx7', difficulty: 3, hp: 200, stationary: true, high: true, post: { t: 0.085, off: 10 } },
+				{ name: '보안요원', cast: 'guard', weapon: 'vx7', difficulty: 3, hp: 200, stationary: true, high: true, post: { t: 0.075, off: 1.5, bridge: true } }, // 산길 위 나무 다리 위
+				{ name: '보안요원', cast: 'guard', weapon: 'vx7', difficulty: 3, hp: 200, stationary: true, high: true, post: { t: 0.075, off: -6, bridge: true } },
 			] },
 		outro: [
 			{ who: '내레이션', text: "보안요원들이 모두 쓰러졌다. 마지막 한 명이 숨을 몰아쉬며 입을 열었다." },
@@ -72,10 +72,12 @@ export const CHAPTERS = [
 			{ who: '내레이션', text: "뒤를 돌아보니, 거대한 괴물이 우리를 내려다보고 있었다." },
 			{ who: '나', text: "도, 도망… 아니, 싸워야 해! 총을 들어! Q를 눌러 대시로 피할 수 있어!" },
 		],
-		fight: { mapId: 'cave', equip: 'vx7', toWin: 1, botToWin: 2, label: '괴물', counter: true, versus: '중간보스', ally: true, dash: true, playerSpawn: 'south', rule: '괴물이 주먹을 젖히면 Q(모바일 DASH)로 피하세요',
-			foe: { name: '괴물', cast: 'monster', weapon: 'smash', difficulty: 4, hp: 300, scale: 5.5, color: 0x5a4a48, moveMult: 0.5, post: { x: 0, z: -10 },
+		fight: { mapId: 'cave', equip: 'vx7', toWin: 1, botToWin: 2, label: '괴물', counter: true, versus: '중간보스', ally: true, dash: true, playerSpawn: 'south', rule: '붉은 원에 주먹·고드름이 떨어져요! Q(모바일 DASH)로 피하세요', infiniteAmmo: true,
+			foe: { name: '괴물', cast: 'monster', weapon: 'smash', difficulty: 4, hp: 2500, scale: 5.5, color: 0x5a4a48, moveMult: 0.5, post: { x: 0, z: -10 },
 				// 느린 펀치: windup초 동안 주먹을 젖히며 조준점(붉은 원)이 나를 follow m/s로 따라오다가 마지막 lock초에 고정 → 대시로 빠져나가야 한다
-				punch: { windup: 1.8, lock: 0.45, follow: 9, radius: 4.2, reach: 11, arm: 5, lungeT: 0.25, trigger: 14 } } },
+				// 주먹: 붉은 원으로 주먹이 날아온다(fly초). 땅 찍기(slam): 쾅 찍으면 천장에서 고드름(icicles)이 붉은 원 자리로 떨어진다(fall초 뒤)
+				punch: { windup: 1.8, lock: 0.45, follow: 9, radius: 4.2, reach: 22, fly: 0.35, trigger: 26 },
+				slam: { windup: 1.2, icicles: 7, radius: 2.4, spread: 9, fall: 1.2, dmg: 45 } } },
 		outro: [
 			{ who: '내레이션', text: "괴물은 우리 총에도 좀처럼 끄떡하지 않았다. 피가 우리보다 훨씬 많았고, 무기는 없지만 몸 자체가 엄청나게 컸다." },
 			{ who: '친구', text: "멈추지 마! 계속 쏴!!!" },

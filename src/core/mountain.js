@@ -10,6 +10,7 @@ export const MOUNTAIN = {
 	trailWidth: 7,    // 산길 폭(m)
 	trailBlend: 7,    // 산길 가장자리 비탈 완충(m)
 	caveT: 0.6,       // 동굴이 있는 산길 위치(0=입구, 1=정상)
+	bridge: { t: 0.075, from: 10, to: -9, lift: 6.5, width: 2.6 }, // 산길 위를 가로지르는 나무 다리(챕터 2 저격 보안요원 자리): 산길 옆 오프셋 from→to, 산길보다 lift m 위
 };
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -121,10 +122,24 @@ export function scatter() {
 }
 
 // 지형 맵 정의(충돌·AI에 필요한 것): 스폰, 웨이포인트(산길 위), 줄기 충돌 상자.
+// 나무 다리: 비탈(위쪽 from)에서 산길 위를 건너 아래쪽(to) 망루까지. 상판 높이 y, 양 끝 a·b, 방향 yaw.
+export function bridgeSite() {
+	const B = MOUNTAIN.bridge, a = trailSpot(B.t, B.from), b = trailSpot(B.t, B.to), y = trailSpot(B.t, 0).y + B.lift;
+	return { a, b, y, width: B.width, len: Math.hypot(b.x - a.x, b.z - a.z), yaw: Math.atan2(b.x - a.x, b.z - a.z) };
+}
+// 다리 위 한 점(산길 옆 오프셋 off): 서 있을 높이 포함
+export function bridgeSpot(off) { const s = trailSpot(MOUNTAIN.bridge.t, off); return { x: s.x, z: s.z, y: bridgeSite().y }; }
+// 다리 상판 충돌: 축 정렬 상자만 쓰므로 짧은 토막으로 나눈다(총알이 상판에 막히고, 위의 사람은 엄폐된다)
+export function bridgeBoxes() {
+	const S = bridgeSite(), n = Math.ceil(S.len / 1.6), out = [];
+	for (let i = 0; i < n; i++) { const k = (i + 0.5) / n, x = S.a.x + (S.b.x - S.a.x) * k, z = S.a.z + (S.b.z - S.a.z) * k; out.push({ cx: x, cz: z, w: 1.9, d: 1.9, y: S.y - 0.35, h: 0.35 }); }
+	return out;
+}
+
 export function mountainMapData() {
 	const spawns = [], pts = [0.014, 0.02, 0.026, 0.008, 0.016, 0.024].map(t => trailSpot(t, 0));
 	// 플레이어(남쪽 3번) 는 입구 쪽에서 산길 위쪽(정상 방향)을 보고 시작. 나머지는 같은 구간의 예비 스폰.
 	for (const s of pts) spawns.push({ x: s.x, z: s.z, yaw: s.yaw });
 	const waypoints = []; for (let t = 0.02; t <= MOUNTAIN.wallT; t += 0.008) { const s = trailSpot(t, 0); waypoints.push({ x: s.x, z: s.z }); }
-	return { spawns, waypoints, trunks: scatter().trunks };
+	return { spawns, waypoints, trunks: scatter().trunks, bridge: bridgeBoxes() };
 }

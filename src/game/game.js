@@ -1,9 +1,9 @@
 import { shellMesh } from '../engine/shell.js';
 import * as THREE from 'three';
-import { buildMap, buildLobby } from '../core/maps.js';
+import { buildMap, buildLobby, caveRoof } from '../core/maps.js';
 import { RULES, damageFor, roundOutcome, matchWinner, matchReward, rankedDelta, rankedBotDelta, isBackstab, clamp, currentSpread, explosionDamage, meleeHit, reflectVelocity, stepProjectile } from '../core/rules.js';
 import { hasLineOfSight, BODY } from '../core/collision.js';
-import { trailSpot } from '../core/mountain.js';
+import { trailSpot, bridgeSite } from '../core/mountain.js';
 import { WEAPONS, SKINS, CATEGORIES } from '../core/weapons.js';
 import { buildArena } from '../engine/arena.js';
 import { createHumanoid, animateHumanoid } from '../engine/humanoid.js';
@@ -29,7 +29,7 @@ export class Game {
 		this.state = 'idle'; this.player = new Player(); this.bot = null; this.arena = null; this.map = null;
 		this.viewmodel = createViewmodel(rd.gunScene); this.fx = createFx(rd.scene);
 		this.botMesh = null; this.shake = 0; this.fov = 85; this.settings = { sens: 1, volume: 0.7, fov: 85 };
-		this.thrown = []; this.fires = []; this.dummies = []; this.lobbyDecor = null; this.lobbyFrozen = false; this.onMatchEnd = null; this.paused = false; this.headless = false; this.menuT = 0; this.online = null; this.mines = []; this.foeBalls = []; this.squad = []; this.ally = null; this.tele = null; this.lobbyRefillT = 0;
+		this.thrown = []; this.fires = []; this.dummies = []; this.lobbyDecor = null; this.lobbyFrozen = false; this.onMatchEnd = null; this.paused = false; this.headless = false; this.menuT = 0; this.online = null; this.mines = []; this.foeBalls = []; this.squad = []; this.ally = null; this.tele = null; this.hazards = []; this.lobbyRefillT = 0;
 	}
 
 	startMatch(cfg) {
@@ -61,6 +61,42 @@ export class Game {
 		g.add(disc, rg); g.position.set(t.x, 0.06, t.z); this.rd.scene.add(g); this.tele = { g, red, t: t.t, T: t.t, follow: t.follow ?? null };
 	}
 	hideTele() { if (this.tele) { this.rd.scene.remove(this.tele.g); this.tele = null; } }
+	// 위험 지대(괴물 주먹·고드름): 바닥에 붉은 원 → T초 뒤 주먹/고드름이 도착해 원 안이면 피해
+	spawnHazard(h) {
+		const g = new THREE.Group(), red = new THREE.MeshBasicMaterial({ color: 0xff3a2a, transparent: true, opacity: 0.2, depthWrite: false }), ring = new THREE.MeshBasicMaterial({ color: 0xff5a3a, depthWrite: false });
+		const disc = new THREE.Mesh(new THREE.CircleGeometry(h.r, 40), red); disc.rotation.x = -Math.PI / 2; const rg = new THREE.Mesh(new THREE.RingGeometry(h.r - 0.2, h.r, 40), ring); rg.rotation.x = -Math.PI / 2;
+		g.add(disc, rg); g.position.set(h.x, 0.07, h.z); this.rd.scene.add(g);
+		let obj;
+		if (h.kind === 'ice') { // 고드름: 천장에 매달려 반짝이다가 마지막에 떨어진다
+			obj = new THREE.Group(); const iceM = new THREE.MeshStandardMaterial({ color: 0xcfeaff, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.88, emissive: 0x4a7aa0, emissiveIntensity: 0.35 });
+			const big = new THREE.Mesh(new THREE.ConeGeometry(0.55, 3.4, 8), iceM); big.rotation.x = Math.PI; obj.add(big);
+			for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.5, 6), iceM); c.rotation.x = Math.PI; c.position.set(Math.cos(i * 2.1) * 0.45, 0.6, Math.sin(i * 2.1) * 0.45); obj.add(c); }
+			h.top = (this.map.cave ? caveRoof(h.x, h.z) : 16) - 1.8;
+			obj.position.set(h.x, h.top, h.z);
+		} else { // 주먹: 털 뭉치 주먹(손가락 마디·발톱)
+			obj = new THREE.Group(); const fur = new THREE.MeshStandardMaterial({ color: 0xdfe4ea, roughness: 0.95 }), skin = new THREE.MeshStandardMaterial({ color: 0x3c3d40, roughness: 0.7 });
+			const fist = new THREE.Mesh(new THREE.SphereGeometry(1.25, 16, 12), fur); fist.scale.set(1, 0.85, 1.15); obj.add(fist);
+			for (let i = 0; i < 4; i++) { const k = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), skin); k.position.set((i - 1.5) * 0.55, 0.15, 1.05); obj.add(k); }
+			obj.position.copy(h.from); obj.lookAt(h.x, 0.8, h.z);
+		}
+		obj.traverse(o => { o.castShadow = true; }); this.rd.scene.add(obj);
+		this.hazards.push({ ...h, t: 0, g, red, obj });
+	}
+	clearHazards() { for (const h of this.hazards) { this.rd.scene.remove(h.g); this.rd.scene.remove(h.obj); } this.hazards = []; }
+	updateHazards(dt) {
+		const p = this.player;
+		for (const h of this.hazards.slice()) {
+			h.t += dt; const k = Math.min(1, h.t / h.T);
+			h.red.opacity = 0.18 + 0.45 * k + (k > 0.7 ? 0.15 * Math.sin(h.t * 40) : 0);
+			if (h.kind === 'ice') { const f = Math.max(0, (k - 0.62) / 0.38); h.obj.position.y = h.top - (h.top - 1.7) * f * f; h.obj.rotation.y = Math.sin(h.t * 30) * 0.04 * (1 - f); }
+			else { const e = k * k, y = h.from.y + (1 - h.from.y) * e + Math.sin(k * Math.PI) * 2.5; h.obj.position.set(h.from.x + (h.x - h.from.x) * e, y, h.from.z + (h.z - h.from.z) * e); h.obj.scale.setScalar(1 + k * 0.4); }
+			if (k < 1) continue;
+			const hitPt = { x: h.x, y: 0.05, z: h.z }; this.snowSplat(hitPt, { x: 0, y: 1, z: 0 }); this.shake = Math.max(this.shake, h.kind === 'fist' ? 0.6 : 0.35);
+			sfx.play(h.kind === 'fist' ? 'boom' : 'glass', { gain: h.kind === 'fist' ? 0.6 : 0.7, pan: clamp(this.relPan(hitPt), -1, 1) });
+			if (p.alive && Math.hypot(p.pos.x - h.x, p.pos.z - h.z) <= h.r + 0.3 && p.pos.y < 3) { const hp0 = p.hp; this.damagePlayer(h.dmg, h.src ? { x: h.src.pos.x, z: h.src.pos.z } : null); if (p.hp < hp0) sfx.play('hurt'); }
+			this.rd.scene.remove(h.g); this.rd.scene.remove(h.obj); this.hazards.splice(this.hazards.indexOf(h), 1);
+		}
+	}
 
 	// 메뉴 배경: 아레나를 천천히 도는 카메라
 	menuScene(mapId = 'skyline') {
@@ -186,7 +222,7 @@ export class Game {
 		if (this.cine) { this.cine.dispose(); this.cine = null; }
 		if (this.arena) { this.arena.dispose(); this.arena = null; }
 		if (this.botMesh) { this.rd.scene.remove(this.botMesh); this.botMesh = null; }
-		for (const q of this.squad) this.rd.scene.remove(q.mesh); this.squad = []; if (this.ally) this.rd.scene.remove(this.ally.mesh); this.ally = null; this.hideTele(); this.player.dashEnabled = false;
+		for (const q of this.squad) this.rd.scene.remove(q.mesh); this.squad = []; if (this.ally) this.rd.scene.remove(this.ally.mesh); this.ally = null; this.hideTele(); this.clearHazards(); this.player.dashEnabled = false;
 		this.clearLobby(); this.clearThrown(); this.fx.clear(); sfx.stopAmbient(); this.state = 'idle'; this.hud.showHud(false); this.hud.lobby(false); this.bot = null;
 	}
 
@@ -286,13 +322,13 @@ export class Game {
 		const side = Math.random() < 0.5 ? 0 : 3, pi = Math.floor(Math.random() * 3);
 		const south = this.cfg.playerSpawn === 'south', ps = this.map.spawns[south ? 3 : side + pi], bs = this.map.spawns[south ? 0 : (side + 3) % 6 + (2 - pi)];
 		const gy = (x, z) => this.map.solids.terrain ? this.map.solids.terrain(x, z) : 0; // 지형 맵이면 지면 높이
-		this.player.resetRound(ps, ps.z < 0 ? 1 : -1, this.cfg.mode === 'snow'); if (this.map.solids.terrain) this.player.pos.y = gy(ps.x, ps.z);
+		this.player.resetRound(ps, ps.z < 0 ? 1 : -1, this.cfg.mode === 'snow' || !!this.cfg.infiniteAmmo); if (this.map.solids.terrain) this.player.pos.y = gy(ps.x, ps.z);
 		const place = (b, sp, c) => {
 			b.reset(sp, sp.z < 0 ? 1 : -1);
-			if (c?.post) { const po = c.post.t !== undefined ? trailSpot(c.post.t, c.post.off ?? 0) : c.post; b.pos.x = po.x; b.pos.z = po.z; b.pos.y = c.post.y ?? (c.post.t !== undefined ? po.y : 0); }
-			if (this.map.solids.terrain && c?.post?.y === undefined) b.pos.y = gy(b.pos.x, b.pos.z);
+			if (c?.post) { const po = c.post.t !== undefined ? trailSpot(c.post.t, c.post.off ?? 0) : c.post; b.pos.x = po.x; b.pos.z = po.z; b.pos.y = c.post.bridge ? bridgeSite().y : c.post.y ?? (c.post.t !== undefined ? po.y : 0); }
+			if (this.map.solids.terrain && c?.post?.y === undefined && !c?.post?.bridge) b.pos.y = gy(b.pos.x, b.pos.z);
 		};
-		place(this.bot, bs, this.cfg.bot); this.hideTele();
+		place(this.bot, bs, this.cfg.bot); this.hideTele(); this.clearHazards();
 		const ramp = this.cfg.bot.ramp; if (ramp) this.bot.setLevel(ramp[Math.min(this.round - 1, ramp.length - 1)]); // 라운드가 갈수록 어려워진다
 		for (const q of this.squad) place(q.bot, bs, q.cfg);
 		if (this.ally) { this.ally.bot.reset({ x: ps.x + 2, z: ps.z + (ps.z < 0 ? 2 : -2) }, 1); this.ally.bot.hp = this.ally.bot.maxHp; this.ally.bot.pos.y = gy(this.ally.bot.pos.x, this.ally.bot.pos.z); }
@@ -347,6 +383,7 @@ export class Game {
 			this.stepFoe(bot, dt, true);
 			for (const q of this.squad) this.stepFoe(q.bot, dt, true);
 			this.stepAlly(dt, true);
+			this.updateHazards(dt);
 			if (this.tele) { const fb = this.tele.follow; if (fb?.punchAt) this.tele.g.position.set(fb.punchAt.x, 0.06, fb.punchAt.z); if (fb && (!fb.alive || fb.windupT <= 0)) { this.hideTele(); } else { this.tele.t -= dt; this.tele.red.opacity = 0.2 + 0.4 * (1 - Math.max(0, this.tele.t) / this.tele.T); if (this.tele.t <= 0) this.hideTele(); } }
 			this.roundTime -= dt;
 			const out = roundOutcome(player.hp / RULES.maxHealth, this.totalHp() / this.totalMax(), this.roundTime <= 0);
@@ -656,12 +693,17 @@ export class Game {
 
 	// 근접 봇(카타나)의 베기: 사거리 안이면 플레이어에게 피해, 팔을 휘두르는 연출
 	botMelee(s, b = this.bot) {
-		const mesh = this.meshFor(b); if (mesh) mesh.userData.attack = { kind: s.punch ? 'punch' : 'slash', t: 0 };
+		const mesh = this.meshFor(b); if (mesh) mesh.userData.attack = { kind: s.punch ? 'punch' : s.slam ? 'slam' : 'slash', t: 0 };
 		sfx.play('knife');
 		const p = this.player, dx = p.pos.x - b.pos.x, dz = p.pos.z - b.pos.z;
-		if (s.punch) { // 괴물 주먹: 고정된 붉은 원 안이면 맞는다(대시 중이면 무적)
-			this.hideTele(); this.shake = Math.max(this.shake, 0.5); sfx.play('hurt', { gain: 0.4 });
-			if (p.alive && Math.hypot(p.pos.x - s.at.x, p.pos.z - s.at.z) <= s.r + 0.3 && p.pos.y < 2.5) this.damagePlayer(s.dmg, { x: b.pos.x, z: b.pos.z });
+		if (s.punch) { // 괴물 주먹: 손에서 거대한 주먹이 붉은 원으로 날아가 내리꽂힌다(도착 순간 원 안이면 맞음, 대시 중이면 무적)
+			this.hideTele(); const from = new THREE.Vector3(); (mesh?.userData.armR ?? mesh)?.getWorldPosition(from);
+			this.spawnHazard({ kind: 'fist', x: s.at.x, z: s.at.z, r: s.r, T: s.fly, dmg: s.dmg, from: mesh ? from : new THREE.Vector3(b.pos.x, b.height * 0.6, b.pos.z), src: b });
+			return;
+		}
+		if (s.slam) { // 땅 찍기: 쾅! 천장에서 고드름이 붉은 원 자리로 떨어진다
+			this.shake = Math.max(this.shake, 0.7); sfx.play('boom', { gain: 0.5 });
+			for (const q of s.icicles) this.spawnHazard({ kind: 'ice', x: q.x, z: q.z, r: s.r, T: s.fall * (0.85 + Math.random() * 0.35), dmg: s.dmg, src: b });
 			return;
 		}
 		if (Math.hypot(dx, dz) <= s.reach + 0.3 && p.alive && p.pos.y < b.pos.y + 1.2) { this.damagePlayer(s.dmg, { x: b.pos.x, z: b.pos.z }); sfx.play('hurt'); }
@@ -763,9 +805,9 @@ export class Game {
 			// 모델 정면(+z)이 조준 방향(-sin yaw, -cos yaw)을 보도록 yaw+π. 몸 돌리기는 부드럽게
 			const want = b.yaw + Math.PI, dy = ((want - mesh.rotation.y + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
 			mesh.rotation.y += Math.abs(dy) > 2.5 ? dy : dy * Math.min(1, dt * 14);
-			const vx = b.vel?.x ?? 0, vz = b.vel?.z ?? 0, vs = Math.hypot(vx, vz), sp = vs > 0.05 ? vs : (b.speed ?? 0), sl = b.cfg?.punch;
+			const vx = b.vel?.x ?? 0, vz = b.vel?.z ?? 0, vs = Math.hypot(vx, vz), sp = vs > 0.05 ? vs : (b.speed ?? 0), sl = b.windup0;
 			animateBody(mesh, dt, { speed: sp, fwd: vs > 0.05 ? -vx * Math.sin(b.yaw) - vz * Math.cos(b.yaw) : sp, side: vs > 0.05 ? vx * Math.cos(b.yaw) - vz * Math.sin(b.yaw) : 0,
-				air: b.onGround === false && !b.cfg?.stationary, dead: !b.alive, pitch: b.pitch, windup: sl && b.windupT > 0 ? 1 - b.windupT / sl.windup : 0, windKind: sl ? 'punch' : null });
+				air: b.onGround === false && !b.cfg?.stationary, dead: !b.alive, pitch: b.pitch, windup: sl && b.windupT > 0 ? 1 - b.windupT / sl : 0, windKind: b.atk });
 			mesh.userData.head.rotation.x = -b.pitch * 0.5;
 		};
 		if (this.botMesh && bot) sync(this.botMesh, bot);

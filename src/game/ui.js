@@ -59,7 +59,7 @@ export function createUi(api) {
 	function startChapter(i) {
 		const c = CHAPTERS[i], f = c.fight;
 		if (!f) { playCine(c.intro, storyScene(c), () => { api.clearChapter(i); show('story'); }); return; } // 전투 없는 컷신 챕터
-		const go = () => api.startMatch({ mapId: f.mapId, toWin: f.toWin, botToWin: f.botToWin, equip: f.equip, only: f.only, rule: f.rule, counter: f.counter, versus: f.versus, ally: f.ally, dash: f.dash, playerSpawn: f.playerSpawn, squad: f.squad, chapterIndex: i, bot: { ...f.foe } });
+		const go = () => api.startMatch({ mapId: f.mapId, toWin: f.toWin, botToWin: f.botToWin, equip: f.equip, only: f.only, rule: f.rule, infiniteAmmo: f.infiniteAmmo, counter: f.counter, versus: f.versus, ally: f.ally, dash: f.dash, playerSpawn: f.playerSpawn, squad: f.squad, chapterIndex: i, bot: { ...f.foe } });
 		const before = () => c.before ? playCine(c.before, storyScene(c), go) : go();
 		const choose = () => c.choice ? askChoice(c.choice, before) : before();
 		playCine(c.intro, storyScene(c), choose);

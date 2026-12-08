@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MOUNTAIN, terrainHeight, nearestTrail, trailPoint, caveSite, scatter } from '../core/mountain.js';
+import { MOUNTAIN, terrainHeight, nearestTrail, trailPoint, caveSite, scatter, bridgeSite, trailSpot } from '../core/mountain.js';
 import { createForest, grassGeometries, rockGeometry, texturize } from './forest.js';
 
 const BASE = import.meta.env?.BASE_URL ?? './';
@@ -64,6 +64,29 @@ export function buildMountainScape(group, sun) {
 			const t = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.08, 1.8, 6), wood); t.position.set(sd * 7.5, 1.2, 6); cg.add(t);
 			const f = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffa040 })); f.position.set(sd * 7.5, 2.4, 6); f.scale.y = 1.5; cg.add(f);
 			const l = new THREE.PointLight(0xff9040, 140, 28, 1.8); l.position.set(sd * 7.5, 2.8, 6.5); cg.add(l); } }
+
+	// 산길 위를 건너는 나무 다리(챕터 2 저격 보안요원 자리): 널빤지 상판 + 난간 + 땅까지 내려가는 기둥·X자 버팀대
+	{ const B = bridgeSite(), g = new THREE.Group(), plankM = new THREE.MeshStandardMaterial({ color: 0x8a6440, roughness: 0.95 }), beamM = new THREE.MeshStandardMaterial({ color: 0x5a3e26, roughness: 1 });
+		g.position.set(B.a.x, B.y, B.a.z); g.rotation.y = B.yaw; group.add(g); // 로컬 +z = 다리 방향(a→b)
+		const L = B.len + 1.2, W = B.width, n = Math.round(L / 0.32);
+		for (let i = 0; i < n; i++) { const pl = new THREE.Mesh(new THREE.BoxGeometry(W + (i % 3 === 0 ? 0.15 : 0), 0.09, 0.28), plankM); pl.position.set((i % 2 ? 0.03 : -0.03), -0.05, -0.6 + i * (L / n)); pl.rotation.y = (i % 5 - 2) * 0.01; pl.castShadow = pl.receiveShadow = true; g.add(pl); }
+		for (const sx of [-1, 1]) {
+			const stringer = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.4, L), beamM); stringer.position.set(sx * (W / 2 - 0.1), -0.3, L / 2 - 0.6); stringer.castShadow = true; g.add(stringer);
+			const rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, L), beamM); rail.position.set(sx * W / 2, 1.05, L / 2 - 0.6); g.add(rail);
+			const mid = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, L), beamM); mid.position.set(sx * W / 2, 0.55, L / 2 - 0.6); g.add(mid);
+			for (let z = -0.4; z < L - 0.6; z += 1.6) { const bal = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.1, 0.1), beamM); bal.position.set(sx * W / 2, 0.52, z); g.add(bal); }
+		}
+		// 기둥: 산길 가장자리 바깥(±4.6)과 아래쪽 끝에 세워 산길을 막지 않는다
+		for (const off of [4.6, -4.6, -9]) {
+			const s2 = trailSpot(MOUNTAIN.bridge.t, off), h = B.y - s2.y - 0.4; if (h < 0.5) continue;
+			for (const sx of [-1, 1]) {
+				const lx = sx * (W / 2 - 0.1), wx = s2.x + Math.cos(B.yaw) * lx, wz = s2.z - Math.sin(B.yaw) * lx, gy = terrainHeight(wx, wz), ph = B.y - 0.4 - gy + 0.6;
+				const post = new THREE.Mesh(new THREE.BoxGeometry(0.32, ph, 0.32), beamM); post.position.set(wx, gy - 0.6 + ph / 2, wz); post.rotation.y = B.yaw; post.castShadow = true; group.add(post);
+			}
+			const loc = new THREE.Vector3(s2.x - B.a.x, 0, s2.z - B.a.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), -B.yaw), cap = new THREE.Mesh(new THREE.BoxGeometry(W + 0.5, 0.3, 0.36), beamM); cap.position.set(0, -0.6, loc.z); g.add(cap);
+			if (h > 2.5) for (const d of [-1, 1]) { const br = new THREE.Mesh(new THREE.BoxGeometry(0.1, Math.hypot(W, Math.min(h, 4)), 0.12), beamM); br.position.set(0, -0.6 - Math.min(h, 4) / 2, loc.z + d * 0.16); br.rotation.z = d * Math.atan2(W, Math.min(h, 4)); g.add(br); }
+		}
+	}
 
 	// 정상 깃발
 	{ const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 12, 6), wood); pole.position.set(0, MOUNTAIN.peak + 6, 0); group.add(pole);

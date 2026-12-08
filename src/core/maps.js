@@ -50,7 +50,7 @@ const DEFS = {
 	// 겨울 맵(눈싸움 전용): 하얀 눈밭. 종류별 색(tints)으로 눈더미·얼음벽·소나무를 표현한다.
 	sled: {
 		name: '썰매장', theme: { sky: [0x9cc8f0, 0xdcecff, 0xffffff], fog: 0xdbe8f5, fogDensity: 0.012, sun: 0xfff6e8, sunPos: [10, 26, -14],
-			sunPower: 2.6, hemi: [0xe8f4ff, 0x9ab0c8, 1.1], accent: 0x7ad8ff, floor: 'snow', wall: 'snow', crate: 'snow', env: 1.2,
+			sunPower: 2.6, hemi: [0xe8f4ff, 0x9ab0c8, 1.1], accent: 0x7ad8ff, floor: 'snow', wall: 'snow', crate: 'snow', env: 1.2, scenery: 'sled',
 			floorTint: 0xf4f9ff, tints: { crate: 0xe4f0ff, barrier: 0xc9e4ff, pillar: 0x2f7a46, step: 0xf2f8ff, platform: 0xdbeaff, wall: 0xb8cde0 } },
 		// 가운데 언덕(썰매 슬로프)을 눈벽 요새와 소나무가 둘러싼다
 		half: [...stairs(0, -5, 3, 8), B(-12, -11, 6, 1.4, 2, 0, 'barrier'), B(12, -11, 6, 1.4, 2, 0, 'barrier'), B(-6, -17, 2.4, 3.2, 2.4, 0, 'pillar'), B(6, -17, 2.4, 3.2, 2.4, 0, 'pillar'),
@@ -59,7 +59,7 @@ const DEFS = {
 	},
 	ski: {
 		name: '스키장', theme: { sky: [0x5a9be0, 0xa8d4ff, 0xf4faff], fog: 0xc8def0, fogDensity: 0.01, sun: 0xffffff, sunPos: [-18, 30, 12],
-			sunPower: 3.0, hemi: [0xdbeeff, 0x8aa4c0, 1.0], accent: 0xff5a6a, floor: 'snow', wall: 'snow', crate: 'snow', env: 1.2,
+			sunPower: 3.0, hemi: [0xdbeeff, 0x8aa4c0, 1.0], accent: 0xff5a6a, floor: 'snow', wall: 'snow', crate: 'snow', env: 1.2, scenery: 'ski',
 			floorTint: 0xeef6ff, tints: { crate: 0xe8f2ff, barrier: 0xffc0c8, pillar: 0x5a6a80, step: 0xf4f9ff, platform: 0xa8754a, wall: 0xa8bcd0 } },
 		// 가운데 스키 롯지(목재색 지붕), 리프트 기둥, 양옆 눈 둔덕(모글)
 		half: [B(-12, -8, 5, 1.0, 5, 0, 'crate'), B(12, -8, 5, 1.0, 5, 0, 'crate'), B(-7, -14, 1.6, 5, 1.6, 0, 'pillar'), B(7, -14, 1.6, 5, 1.6, 0, 'pillar'),
@@ -118,7 +118,7 @@ function assemble(id, name, theme, props, spawns, extra = {}, dim = { hx: HX, hz
 // 지형 맵: 충돌 배열에 terrain(x,z)·zone(x,z) 함수를 붙인다(core/collision.js가 읽는다). 박스는 산길 가까운 나무 줄기뿐.
 function buildTerrainMap(id, def) {
 	const d = mountainMapData();
-	const solids = d.trunks.map(e => ({ ...makeBox(e.cx, e.cz, e.w, 6, e.d, e.y - 1), kind: 'trunk', trim: false }));
+	const solids = [...d.trunks.map(e => ({ ...makeBox(e.cx, e.cz, e.w, 6, e.d, e.y - 1), kind: 'trunk', trim: false })), ...d.bridge.map(e => ({ ...makeBox(e.cx, e.cz, e.w, e.h, e.d, e.y), kind: 'bridge', trim: false }))];
 	const colliders = [...solids];
 	for (const a of [colliders, solids]) { a.terrain = terrainHeight; a.zone = inPlayZone; }
 	return { id, name: def.name, theme: def.theme, hx: 160, hz: 160, colliders, solids, spawns: d.spawns, waypoints: d.waypoints, terrain: true };

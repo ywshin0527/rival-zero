@@ -108,10 +108,12 @@ test('스토리 데이터 참조 검증', () => {
 	assert.equal(CHAPTERS[0].fight.only, 'katana'); // 챕터 1은 카타나만
 	const dd = CHAPTERS.filter(c => c.fight).map(c => c.fight.foe.difficulty); assert.ok(dd.every((d, i) => i === 0 || d > dd[i - 1])); // 챕터가 갈수록 어려워진다(카타나 쉬움 → 보안요원 → 보스)
 	const f2 = CHAPTERS[1].fight; assert.equal(f2.squad.length + 1, 5); assert.ok(f2.counter && f2.ally); // 보안요원 5명 동시
-	assert.ok(f2.squad.some(q => q.high && q.stationary && q.post.off > 5)); // 산비탈 위 사수(길 안쪽 = 더 높은 곳)
-	const f3 = CHAPTERS[2].fight; assert.ok(f3.dash && f3.ally && f3.foe.punch.windup > 1 && f3.foe.punch.lock < f3.foe.punch.windup); // 대시·동료·느린 펀치(마지막에 조준 고정)
+	assert.ok(f2.squad.filter(q => q.high && q.stationary && q.post.bridge).length === 2); // 산길 위 나무 다리 위의 사수 2명
+	{ const B = bridgeSite(), mid = trailSpot(MOUNTAIN.bridge.t, 0); assert.ok(B.y - mid.y > 5 && B.len > 15); // 산길보다 높이 걸린 다리
+		const m = buildMap('mountain'), down = rayBoxes({ x: mid.x, y: B.y + 3, z: mid.z }, { x: 0, y: -1, z: 0 }, m.solids, 50); assert.ok(down && Math.abs(down - 3) < 0.6); } // 상판이 총알을 막는다
+	const f3 = CHAPTERS[2].fight; assert.ok(f3.dash && f3.ally && f3.infiniteAmmo && f3.foe.punch.windup > 1 && f3.foe.punch.lock < f3.foe.punch.windup && f3.foe.slam.icicles > 3); // 대시·동료·느린 펀치·고드름
 	assert.ok(f3.foe.punch.radius < RULES.dashSpeed * RULES.dashTime); // 원 한가운데서도 대시 한 번이면 빠져나간다
-	assert.ok(f3.foe.hp < 500 && f3.foe.scale >= 5 && WEAPONS[f3.foe.weapon].category === 'npc');
+	assert.ok(f3.foe.hp >= 2000 && f3.foe.scale >= 5 && WEAPONS[f3.foe.weapon].category === 'npc');
 	for (const c of CHAPTERS.filter(x => x.fight)) for (const q of [c.fight.foe, ...(c.fight.squad ?? [])]) assert.ok(WEAPONS[q.weapon], q.weapon);
 	assert.ok(!CHAPTERS[3].fight && CHAPTERS[3].intro.some(l => l.act === '친구:robot') && CHAPTERS[3].intro.some(l => l.act === '친구:fall')); // 챕터 4: 전투 없는 컷신
 });
@@ -484,7 +486,7 @@ test('RPG·유탄 발사기: 폭발 투사체 수치', () => {
 });
 
 // ── 100m 산(지형 충돌·투명 벽) ──
-import { MOUNTAIN, terrainHeight, trailSpot, nearestTrail, inPlayZone, scatter } from '../src/core/mountain.js';
+import { MOUNTAIN, terrainHeight, trailSpot, nearestTrail, inPlayZone, scatter, bridgeSite } from '../src/core/mountain.js';
 import { buildMap as buildMapM } from '../src/core/maps.js';
 import { moveBody as moveBodyM, rayBoxes as rayBoxesM, hasLineOfSight as losM } from '../src/core/collision.js';
 

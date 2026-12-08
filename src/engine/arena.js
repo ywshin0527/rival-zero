@@ -3,6 +3,7 @@ import { surface, boxGeometry, emissive } from './materials.js';
 import { buildMountainScape } from './mountainscape.js';
 import { texturize } from './forest.js';
 import { CAVE, caveRoof } from '../core/maps.js';
+import { buildSnowScape } from './snowscape.js';
 
 const BASE = import.meta.env?.BASE_URL ?? './';
 // 동굴 사진 텍스처(줄무늬 지층·종유석): 벽·천장·바닥·바위에 그대로 입힌다.
@@ -131,6 +132,11 @@ export function buildArena(scene, map) {
 		return { group, meshes: [], update(dt) { const cam = scene.userData.camera; if (cam) { sky.position.copy(cam.position); scape.update(cam, dt); } }, dispose() { scene.remove(group); scene.remove(sun.target); group.traverse(o => { o.geometry?.dispose(); }); } };
 	}
 
+	if (t.scenery === 'sled' || t.scenery === 'ski') { // 눈싸움 맵: 실제 설원(engine/snowscape.js)
+		sc.left = -46; sc.right = 46; sc.top = 46; sc.bottom = -46; sc.far = 140;
+		const snow = buildSnowScape(group, map, t.scenery, sun);
+		return { group, meshes: [], update(dt) { snow.update(dt); }, dispose() { scene.remove(group); group.traverse(o => { o.geometry?.dispose(); }); } };
+	}
 	if (map.cave) { // 동굴: 박스 벽·네온 장식 없이 바위 껍질만
 		sun.castShadow = false; sun.intensity *= 0.35;
 		const floor = new THREE.Mesh(boxGeometry(map.hx * 2 + 14, 1, map.hz * 2 + 14, 4), caveTriplanar(0x8a847c, 1 / 9)); floor.position.set(0, -0.5, 0); floor.receiveShadow = true; group.add(floor);
