@@ -28,6 +28,40 @@ function panel(color) {
 	const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
+// 손: 손바닥 + 마디 3개짜리 손가락 4개 + 엄지 + (장갑 손등 보호대). 손가락은 setCurl(0 펴짐 ~ 1 가볍게 쥠 ~ 2 주먹)로 쥔다.
+// 손은 팔을 아래로 내렸을 때 손바닥이 몸 쪽(안쪽)을 보는 방향이며, 손가락은 안쪽으로 말린다. 원점 = 손목.
+const FINGERS = [{ z: 0.021, l: [0.022, 0.016, 0.014] }, { z: 0.007, l: [0.025, 0.018, 0.015] }, { z: -0.007, l: [0.023, 0.017, 0.014] }, { z: -0.021, l: [0.018, 0.013, 0.012] }]; // 검지 → 새끼
+const CURL = [0.55, 0.75, 0.6];
+export function createHand(sd, mat, plateMat) {
+	const h = new THREE.Group(), joints = [];
+	const put = (g, m, x, y, z, parent = h) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
+	put(new THREE.CapsuleGeometry(0.026, 0.02, 4, 12), mat, 0, -0.04, 0).scale.set(0.66, 1, 1.22); // 손바닥
+	put(new THREE.CylinderGeometry(0.024, 0.026, 0.02, 14), mat, 0, -0.005, 0).scale.set(0.8, 1, 1.3); // 손목 커프
+	for (const f of FINGERS) {
+		let parent = new THREE.Group(); parent.position.set(-sd * 0.004, -0.07, f.z); h.add(parent);
+		const chain = [];
+		f.l.forEach((len, i) => {
+			const j = new THREE.Group(); if (i) j.position.set(0, -(f.l[i - 1] + 0.006), 0); parent.add(j); chain.push(j);
+			put(new THREE.CapsuleGeometry(0.0072 - i * 0.0004, len, 3, 8), mat, 0, -(len / 2 + 0.006), 0, j);
+			parent = j;
+		});
+		joints.push(chain);
+	}
+	const thumb = new THREE.Group(); thumb.position.set(-sd * 0.014, -0.025, 0.026); thumb.rotation.set(-0.7, 0, -sd * -0.35); h.add(thumb); // 엄지: 앞쪽으로 비스듬히
+	put(new THREE.CapsuleGeometry(0.0095, 0.022, 3, 8), mat, 0, -0.016, 0, thumb);
+	const tip = new THREE.Group(); tip.position.set(0, -0.034, 0); thumb.add(tip); put(new THREE.CapsuleGeometry(0.0085, 0.018, 3, 8), mat, 0, -0.012, 0, tip);
+	if (plateMat) { // 장갑 손등 보호대 + 손가락 마디 덮개
+		put(new THREE.BoxGeometry(0.008, 0.048, 0.054), plateMat, sd * 0.02, -0.04, 0);
+		for (const f of FINGERS) put(new THREE.BoxGeometry(0.007, 0.012, 0.011), plateMat, sd * 0.012, -0.075, f.z);
+	}
+	h.userData.setCurl = k => { // 0~2: 마디마다 조금씩 더 말림
+		joints.forEach(chain => chain.forEach((j, i) => { j.rotation.z = -sd * CURL[i] * k; }));
+		thumb.rotation.x = -0.7 - 0.25 * Math.min(1, k); tip.rotation.x = -0.2 * k;
+	};
+	h.userData.setCurl(0.7);
+	return h;
+}
+
 export function createPerson(roleId, opts = {}) {
 	const R = ROLES[roleId] ?? ROLES.me, tint = opts.tint, root = new THREE.Group();
 	const skinM = new THREE.MeshPhysicalMaterial({ color: R.skin, roughness: 0.5, sheen: 0.35, sheenColor: new THREE.Color(0xffc4b0), sheenRoughness: 0.6, clearcoat: 0.06 });
@@ -152,8 +186,7 @@ export function createPerson(roleId, opts = {}) {
 		mk(new THREE.CylinderGeometry(0.04, 0.032, 0.26, 14), topM, 0, -0.14, 0, fore); // 아랫팔
 		if (human) { mk(new THREE.CylinderGeometry(0.048, 0.043, 0.15, 18), plateM, 0, -0.17, 0, fore); mk(new THREE.CylinderGeometry(0.0485, 0.0485, 0.008, 18), glowM, 0, -0.105, 0, fore); } // 팔 보호대 + 발광 링
 		else mk(new THREE.CylinderGeometry(0.036, 0.036, 0.05, 14), accM, 0, -0.2, 0, fore); // 소매 끝 띠
-		mk(new THREE.BoxGeometry(0.062, 0.085, 0.05), glove, 0, -0.29, 0.005, fore); // 장갑 낀 손
-		const th = mk(new THREE.CapsuleGeometry(0.013, 0.04, 3, 6), glove, sd * -0.032, -0.275, 0.012, fore); th.rotation.z = sd * 0.5; // 엄지
+		const hand = createHand(sd, human ? glove : skinM, human ? plateM : null); hand.position.set(0, -0.265, 0); hand.scale.setScalar(1.3); fore.add(hand); a.userData.hand = hand; // 손
 		a.rotation.z = sd * 0.07; // 몸에서 살짝 벌어지게
 		root.add(a); // 팔을 몸에 붙인다 (예전엔 빠져 있어 팔이 보이지 않았다)
 	}
@@ -163,14 +196,15 @@ export function createPerson(roleId, opts = {}) {
 		mk(new THREE.CylinderGeometry(0.014, 0.014, 0.2, 10), new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.8 }), 0, 0, 0, hold);
 		mk(new THREE.CylinderGeometry(0.04, 0.04, 0.008, 18), new THREE.MeshStandardMaterial({ color: 0x3a3320, roughness: 0.4, metalness: 0.8 }), 0, 0.105, 0, hold);
 		mk(new THREE.BoxGeometry(0.008, 0.78, 0.028), new THREE.MeshStandardMaterial({ color: 0xdfe4ea, roughness: 0.15, metalness: 1 }), 0, 0.5, 0, hold);
-		hold.rotation.set(Math.PI / 2 * 0.85, 0, 0); hold.position.set(0.02, -0.3, 0.1);
+		hold.rotation.set(Math.PI / 2 * 0.85, 0, 0); hold.position.set(-0.026, -0.34, 0.0); // 칼자루가 주먹 한가운데를 지나게
 	} else if (opts.hold === 'rifle') {
 		mk(new THREE.BoxGeometry(0.06, 0.08, 0.7), dark, 0, 0, -0.1, hold); mk(new THREE.BoxGeometry(0.04, 0.06, 0.22), dark, 0, -0.01, 0.4, hold); mk(new THREE.BoxGeometry(0.035, 0.12, 0.06), dark, 0, -0.09, 0.05, hold);
 		hold.rotation.set(Math.PI / 2, 0, 0); hold.position.set(0.0, -0.1, 0.07); // 총구가 앞(아랫팔 방향)을 향하게
 	}
 	if (opts.hold) { armR.rotation.x = -1.15; armL.rotation.x = -0.9; armL.rotation.y = 0.35; armR.userData.fore.rotation.x = -0.35; }
 	else { armR.rotation.z = 0.07; armL.rotation.z = -0.07; armR.userData.fore.rotation.x = -0.12; armL.userData.fore.rotation.x = -0.12; }
-	root.userData = { legL, legR, armL, armR, torso, head, phase: 0, dead: 0, hold, holding: !!opts.hold };
+	if (opts.hold) for (const a of [armL, armR]) a.userData.hand.userData.setCurl(1.7); // 무기를 들면 주먹을 쥔다
+	root.userData = { legL, legR, armL, armR, torso, head, phase: 0, dead: 0, hold, holding: !!opts.hold, hands: [armL.userData.hand, armR.userData.hand] };
 	return root;
 }
 
