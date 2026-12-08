@@ -2,6 +2,7 @@
 export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 export const RULES = {
+	dashSpeed: 24, dashTime: 0.2, dashCooldown: 1.2, // Q 대시(스토리 보스전): 짧게 튀어 나가는 동안 피해를 받지 않는다
 	reserveMags: 2, // 대결에서 장전 가능한 무기의 예비 탄창 수(들고 있는 탄창 제외). 로비·눈싸움은 무제한
 	secretCaseReach: 1.8, // 선물 더미 속 특별한 선물을 열 수 있는 거리(m)
 	maxHealth: 200,
@@ -99,16 +100,17 @@ export function matchReward({ won, kills, deaths, headshots, difficulty }) {
 
 // 난이도 1~5 → 봇 성능
 export function botProfile(d) {
-	const i = clamp(Math.round(d), 1, 8) - 1; // 1~5: 일반, 6~8: 랭크 상위·스토리 후반·보스
+	const x = clamp(d, 1, 8) - 1, i = Math.floor(x), j = Math.min(7, i + 1), k = x - i; // 소수 난이도(1.5 등)는 이웃 단계 사이를 보간
+	const L = a => Math.round((a[i] + (a[j] - a[i]) * k) * 1000) / 1000, I = a => Math.round(a[i] + (a[j] - a[i]) * k);
 	return {
-		reaction: [0.65, 0.48, 0.34, 0.24, 0.16, 0.12, 0.09, 0.07][i],
-		aimError: [6.0, 4.2, 2.8, 1.8, 1.0, 0.7, 0.5, 0.35][i],
-		trackSpeed: [110, 160, 230, 320, 440, 540, 640, 760][i],
-		speedMult: [0.7, 0.8, 0.9, 1.0, 1.05, 1.08, 1.1, 1.12][i],
-		dmgMult: [0.6, 0.7, 0.8, 0.9, 1.0, 1.0, 1.05, 1.1][i],
-		burstMin: [2, 2, 3, 3, 4, 4, 5, 5][i],
-		burstMax: [4, 5, 6, 8, 10, 10, 12, 14][i],
-		strafe: [0.4, 0.55, 0.7, 0.85, 1.0, 1.0, 1.0, 1.0][i],
+		reaction: L([0.65, 0.48, 0.34, 0.24, 0.16, 0.12, 0.09, 0.07]),
+		aimError: L([6.0, 4.2, 2.8, 1.8, 1.0, 0.7, 0.5, 0.35]),
+		trackSpeed: L([110, 160, 230, 320, 440, 540, 640, 760]),
+		speedMult: L([0.7, 0.8, 0.9, 1.0, 1.05, 1.08, 1.1, 1.12]),
+		dmgMult: L([0.6, 0.7, 0.8, 0.9, 1.0, 1.0, 1.05, 1.1]),
+		burstMin: I([2, 2, 3, 3, 4, 4, 5, 5]),
+		burstMax: I([4, 5, 6, 8, 10, 10, 12, 14]),
+		strafe: L([0.4, 0.55, 0.7, 0.85, 1.0, 1.0, 1.0, 1.0]),
 	};
 }
 

@@ -4,7 +4,7 @@ import { WEAPONS, SKINS, applyBalance, balanceLive, PATCH_AT } from '../src/core
 applyBalance(true); // 테스트는 패치가 적용된 수치를 기준으로 한다
 import { DAILY_MISSIONS, explosionDamage, meleeHit, reflectVelocity, stepProjectile, RULES, damageFor, currentSpread, roundOutcome, matchWinner, rankFor, matchReward, botProfile } from '../src/core/rules.js';
 import { moveBody, rayBox, rayBoxes, hitboxes, hasLineOfSight, makeBox } from '../src/core/collision.js';
-import { buildMap, MAP_IDS } from '../src/core/maps.js';
+import { buildMap, MAP_IDS, caveRoof } from '../src/core/maps.js';
 import { CHAPTERS, CAST, COMING_CHAPTERS, TOTAL_CHAPTERS } from '../src/core/story.js';
 import { defaultSave, applyResult, buySkin, buyWeapon, equipSkin, loadSave, equipWeapon, loadoutList, isUnlocked, rollDaily, dailyStatus } from '../src/core/progress.js';
 
@@ -101,12 +101,20 @@ test('스토리 데이터 참조 검증', () => {
 		assert.ok(MAP_IDS.includes(c.scene.mapId), c.id);
 		if (c.fight) { assert.ok(MAP_IDS.includes(c.fight.mapId), c.id); assert.ok(WEAPONS[c.fight.equip] && WEAPONS[c.fight.foe.weapon], c.id); }
 		if (c.fight) assert.ok(c.fight.foe.difficulty >= 1 && c.fight.foe.difficulty <= 8);
-		for (const l of [...c.intro, ...(c.outro ?? [])]) if (l.act) { const [n, what] = l.act.split(':'); assert.ok(CAST[n] && ['robot', 'shoot', 'fall'].includes(what), l.act); } // 컷신 act 검증
-		for (const l of [...c.intro, ...(c.before ?? []), ...(c.outro ?? []), ...(c.choice?.refused ?? []), ...(c.choice?.accepted ?? [])]) assert.ok(CAST[l.who] || ['내레이션', 'SYSTEM'].includes(l.who), l.who);
+		for (const l of [...c.intro, ...(c.outro ?? [])]) if (l.act) { const [n, what] = l.act.split(':'); assert.ok(CAST[n] && ['robot', 'shoot', 'fall', 'bleed'].includes(what), l.act); } // 컷신 act 검증
+		for (const l of [...c.intro, ...(c.memory ?? []), ...(c.before ?? []), ...(c.outro ?? []), ...(c.choice?.refused ?? []), ...(c.choice?.accepted ?? [])]) assert.ok(CAST[l.who] || ['내레이션', 'SYSTEM'].includes(l.who), l.who);
 	}
 	assert.equal(CHAPTERS[0].fight.toWin, 3); assert.equal(CHAPTERS[0].fight.botToWin, 3); assert.ok(CHAPTERS[0].choice);
-	assert.equal(CHAPTERS[2].fight.foe.hp, 800); assert.equal(WEAPONS[CHAPTERS[2].fight.foe.weapon].category, 'npc'); // 챕터 3 괴물: 체력 많고 큰 주먹
-	assert.equal(CHAPTERS[1].fight.toWin, 5); assert.equal(CHAPTERS[1].fight.botToWin, 2); assert.ok(CHAPTERS[1].fight.counter);
+	assert.equal(CHAPTERS[0].fight.only, 'katana'); // 챕터 1은 카타나만
+	const dd = CHAPTERS.filter(c => c.fight).map(c => c.fight.foe.difficulty); assert.ok(dd.every((d, i) => i === 0 || d > dd[i - 1])); // 챕터가 갈수록 어려워진다(카타나 쉬움 → 보안요원 → 보스)
+	const f2 = CHAPTERS[1].fight; assert.equal(f2.squad.length + 1, 5); assert.ok(f2.counter && f2.ally); // 보안요원 5명 동시
+	assert.ok(f2.squad.filter(q => q.high && q.stationary && q.post.bridge).length === 2); // 산길 위 나무 다리 위의 사수 2명
+	{ const B = bridgeSite(), mid = trailSpot(MOUNTAIN.bridge.t, 0); assert.ok(B.y - mid.y > 5 && B.len > 15); // 산길보다 높이 걸린 다리
+		const m = buildMap('mountain'), down = rayBoxes({ x: mid.x, y: B.y + 3, z: mid.z }, { x: 0, y: -1, z: 0 }, m.solids, 50); assert.ok(down && Math.abs(down - 3) < 0.6); } // 상판이 총알을 막는다
+	const f3 = CHAPTERS[2].fight; assert.ok(f3.dash && f3.ally && f3.infiniteAmmo && f3.foe.punch.windup > 1 && f3.foe.punch.lock < f3.foe.punch.windup && f3.foe.slam.icicles > 3); // 대시·동료·느린 펀치·고드름
+	assert.ok(f3.foe.punch.radius < RULES.dashSpeed * RULES.dashTime); // 원 한가운데서도 대시 한 번이면 빠져나간다
+	assert.ok(f3.foe.hp >= 2000 && f3.foe.scale >= 5 && WEAPONS[f3.foe.weapon].category === 'npc');
+	for (const c of CHAPTERS.filter(x => x.fight)) for (const q of [c.fight.foe, ...(c.fight.squad ?? [])]) assert.ok(WEAPONS[q.weapon], q.weapon);
 	assert.ok(!CHAPTERS[3].fight && CHAPTERS[3].intro.some(l => l.act === '친구:robot') && CHAPTERS[3].intro.some(l => l.act === '친구:fall')); // 챕터 4: 전투 없는 컷신
 });
 
@@ -475,4 +483,67 @@ test('RPG·유탄 발사기: 폭발 투사체 수치', () => {
 	assert.equal(r.damage, 70); assert.equal(r.projectile.explode.direct, 100); assert.equal(r.mag, 1); assert.ok(!r.premium);
 	assert.equal(l.damage, 50); assert.equal(l.projectile.explode.direct, 80); assert.equal(l.mag, 6); assert.ok(l.premium && l.price > WEAPONS.ecannon.price);
 	for (const w of [r, l]) { assert.ok(explosionDamage(w.damage, w.projectile.explode.radius, 0) === w.damage); assert.ok(explosionDamage(w.damage, w.projectile.explode.radius, 0.5) > 0); } // 코앞에서도 피해
+});
+
+// ── 100m 산(지형 충돌·투명 벽) ──
+import { MOUNTAIN, terrainHeight, trailSpot, nearestTrail, inPlayZone, scatter, bridgeSite } from '../src/core/mountain.js';
+import { buildMap as buildMapM } from '../src/core/maps.js';
+import { moveBody as moveBodyM, rayBoxes as rayBoxesM, hasLineOfSight as losM } from '../src/core/collision.js';
+
+test('산: 정상 높이 100m, 산길은 입구에서 정상까지 일정하게 오른다', () => {
+	assert.ok(Math.abs(terrainHeight(0, 0) - MOUNTAIN.peak) < 1.5);
+	let prev = -1; for (let t = 0; t <= 1; t += 0.1) { const s = trailSpot(t, 0); assert.ok(s.y > prev); prev = s.y; }
+	assert.ok(scatter().trees.filter(t => t.kind === 'broad').length === 700 && scatter().trees.filter(t => t.kind === 'pine').length === 1400);
+});
+
+test('산: 산길 따라 걸어 오르고, 길 옆·동굴 뒤는 투명 벽으로 막힌다', () => {
+	const map = buildMapM('mountain'), s = trailSpot(0.008, 0), body = { pos: { x: s.x, y: s.y, z: s.z }, vel: { x: 0, y: 0, z: 0 }, onGround: false };
+	for (let i = 0; i < 60 * 130; i++) {
+		const n = nearestTrail(body.pos.x, body.pos.z).p, q = trailSpot(Math.min(1, n.t + 0.004), 0), dx = q.x - body.pos.x, dz = q.z - body.pos.z, L = Math.hypot(dx, dz) || 1;
+		body.vel.x = dx / L * 7; body.vel.z = dz / L * 7; body.vel.y -= 25 / 60; moveBodyM(body, 1 / 60, map.colliders);
+	}
+	const n = nearestTrail(body.pos.x, body.pos.z);
+	assert.ok(n.p.t > MOUNTAIN.wallT - 0.02 && n.p.t <= MOUNTAIN.wallT + 0.001 && inPlayZone(body.pos.x, body.pos.z)); // 끝까지 올라 벽에서 멈춤
+	assert.ok(body.onGround && Math.abs(body.pos.y - terrainHeight(body.pos.x, body.pos.z)) < 0.2); // 지면에 붙어 있다
+	const s2 = trailSpot(0.3, 0), b2 = { pos: { x: s2.x, y: s2.y, z: s2.z }, vel: { x: 0, y: 0, z: 0 }, onGround: false };
+	for (let i = 0; i < 360; i++) { b2.vel.x = s2.x / Math.hypot(s2.x, s2.z) * 7; b2.vel.z = s2.z / Math.hypot(s2.x, s2.z) * 7; b2.vel.y -= 25 / 60; moveBodyM(b2, 1 / 60, map.colliders); }
+	assert.ok(nearestTrail(b2.pos.x, b2.pos.z).d <= MOUNTAIN.zoneWidth + 0.1); // 길 옆 투명 벽
+});
+
+test('산: 총알·시야는 언덕 지형에 막힌다', () => {
+	const map = buildMapM('mountain'), a = trailSpot(0.05, 0), b = trailSpot(0.4, 0);
+	assert.equal(losM({ x: a.x, y: a.y + 1.6, z: a.z }, { x: b.x, y: b.y + 1.6, z: b.z }, map.solids), false); // 산을 사이에 둔 두 점
+	const c = trailSpot(0.052, 0); assert.equal(losM({ x: a.x, y: a.y + 1.6, z: a.z }, { x: c.x, y: c.y + 1.6, z: c.z }, map.solids), true);
+	assert.ok(rayBoxesM({ x: a.x, y: a.y + 1.6, z: a.z }, { x: 0, y: -1, z: 0 }, map.solids, 50) > 1.5); // 바로 아래 지면
+});
+
+test('봇 난이도: 소수 난이도는 이웃 단계 사이를 보간', async () => {
+	const { botProfile } = await import('../src/core/rules.js');
+	const a = botProfile(1), b = botProfile(1.5), c = botProfile(2);
+	assert.ok(b.reaction < a.reaction && b.reaction > c.reaction && b.aimError < a.aimError && b.aimError > c.aimError);
+	assert.deepEqual(botProfile(2), botProfile(2.0));
+});
+
+test('동굴 맵: 박스 벽 없이 둥근 투명 경계, 걸어서 벽까지 가면 멈춘다', () => {
+	const m = buildMap('cave'); assert.equal(m.solids.length, 0); assert.ok(m.cave && m.colliders.zone);
+	for (const s of m.spawns) assert.ok(m.colliders.zone(s.x, s.z));
+	const b = { pos: { x: 0, y: 0, z: 0 }, vel: { x: 7, y: 0, z: 0 }, onGround: true };
+	for (let i = 0; i < 600; i++) { b.vel.x = 7; moveBody(b, 1 / 60, m.colliders); }
+	assert.ok(b.pos.x > 25 && b.pos.x <= 30.01 && m.colliders.zone(b.pos.x, b.pos.z));
+	assert.ok(caveRoof(0, 0) > 20 && caveRoof(29, 0) < caveRoof(0, 0)); // 가운데가 가장 높은 돔
+});
+
+test('이어지는 여정: 단계마다 저장·진행률, 예전 챕터 저장 이전, 다시 보기는 진행 안 바꿈', async () => {
+	const { JOURNEY, journeyPercent, journeyFromChapter } = await import('../src/core/story.js');
+	const { advanceJourney, journeyStep } = await import('../src/core/progress.js');
+	assert.equal(journeyPercent(0), 0); assert.ok(journeyPercent(JOURNEY.length) < 100 && journeyPercent(JOURNEY.length) > 50); // 뒷이야기는 준비 중
+	for (let i = 1; i <= JOURNEY.length; i++) assert.ok(journeyPercent(i) > journeyPercent(i - 1));
+	for (const s of JOURNEY) { if (s.kind !== 'explore') assert.ok(CHAPTERS[s.ch]); if (s.kind === 'cine') assert.ok(CHAPTERS[s.ch][s.lines]?.length); if (s.kind === 'fight') assert.ok(CHAPTERS[s.ch].fight); }
+	assert.ok(JOURNEY.filter(s => s.kind === 'explore').length >= 2 && JOURNEY.some(s => s.kind === 'explore' && s.to.cave)); // 직접 걸어 올라가 동굴을 찾는다
+	assert.ok(CHAPTERS[0].memory.length >= 5); // 아빠와의 추억
+	assert.ok(CHAPTERS[3].intro.some(l => l.act === '친구:bleed'));
+	const s0 = defaultSave(); assert.equal(journeyStep(s0), 0);
+	assert.equal(journeyStep({ ...s0, story: 2 }), journeyFromChapter(2)); assert.equal(JOURNEY[journeyFromChapter(2)].id, 'climb2');
+	const s1 = advanceJourney(s0, 0); assert.equal(journeyStep(s1), 1); assert.equal(journeyStep(advanceJourney(s1, 0)), 1); // 다시 본 단계는 그대로
+	const s2 = applyResult(s1, { won: true, rp: 0, coins: 0, kills: 1, deaths: 0, headshots: 0, journeyStep: 1 }); assert.equal(journeyStep(s2), 2);
 });

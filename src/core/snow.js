@@ -8,8 +8,8 @@ export const SNOW = {
 	winCoins: 15, loseCoins: 5,
 	secretCaseTickets: 5, // 히든 케이스에서 모든 스킨을 이미 가졌을 때 대신 받는 티켓
 	dupRefund: 2,        // 이미 가진 스킨이 나오면 돌려받는 티켓 (모든 스킨을 모은 뒤에만 중복이 나온다)
-	botDifficulty: 3,    // 눈싸움 봇 난이도(1~8)
-	botHp: 200,
+	botDifficulty: 1.5,  // 눈싸움 봇 난이도(1~8) — 쉽게
+	botHp: 140,          // 눈덩이 몇 방이면 쓰러진다
 };
 export const SNOW_MAPS = [
 	{ id: 'sled', name: '썰매장', desc: '가운데 언덕과 눈벽 요새, 소나무 숲' },

@@ -1,5 +1,6 @@
 // 맵 데이터: 좌우(z) 대칭 아레나. 박스 리스트 + 스폰 + 웨이포인트.
 import { makeBox, overlapsAny } from './collision.js';
+import { terrainHeight, inPlayZone, mountainMapData } from './mountain.js';
 
 const HX = 20, HZ = 28, WALL_H = 9;
 
@@ -49,7 +50,7 @@ const DEFS = {
 	// 겨울 맵(눈싸움 전용): 하얀 눈밭. 종류별 색(tints)으로 눈더미·얼음벽·소나무를 표현한다.
 	sled: {
 		name: '썰매장', theme: { sky: [0x9cc8f0, 0xdcecff, 0xffffff], fog: 0xdbe8f5, fogDensity: 0.012, sun: 0xfff6e8, sunPos: [10, 26, -14],
-			sunPower: 2.6, hemi: [0xe8f4ff, 0x9ab0c8, 1.1], accent: 0x7ad8ff, floor: 'snow', wall: 'snow', crate: 'snow', env: 1.2,
+			sunPower: 2.6, hemi: [0xe8f4ff, 0x9ab0c8, 1.1], accent: 0x7ad8ff, floor: 'snow', wall: 'snow', crate: 'snow', env: 1.2, scenery: 'sled',
 			floorTint: 0xf4f9ff, tints: { crate: 0xe4f0ff, barrier: 0xc9e4ff, pillar: 0x2f7a46, step: 0xf2f8ff, platform: 0xdbeaff, wall: 0xb8cde0 } },
 		// 가운데 언덕(썰매 슬로프)을 눈벽 요새와 소나무가 둘러싼다
 		half: [...stairs(0, -5, 3, 8), B(-12, -11, 6, 1.4, 2, 0, 'barrier'), B(12, -11, 6, 1.4, 2, 0, 'barrier'), B(-6, -17, 2.4, 3.2, 2.4, 0, 'pillar'), B(6, -17, 2.4, 3.2, 2.4, 0, 'pillar'),
@@ -58,7 +59,7 @@ const DEFS = {
 	},
 	ski: {
 		name: '스키장', theme: { sky: [0x5a9be0, 0xa8d4ff, 0xf4faff], fog: 0xc8def0, fogDensity: 0.01, sun: 0xffffff, sunPos: [-18, 30, 12],
-			sunPower: 3.0, hemi: [0xdbeeff, 0x8aa4c0, 1.0], accent: 0xff5a6a, floor: 'snow', wall: 'snow', crate: 'snow', env: 1.2,
+			sunPower: 3.0, hemi: [0xdbeeff, 0x8aa4c0, 1.0], accent: 0xff5a6a, floor: 'snow', wall: 'snow', crate: 'snow', env: 1.2, scenery: 'ski',
 			floorTint: 0xeef6ff, tints: { crate: 0xe8f2ff, barrier: 0xffc0c8, pillar: 0x5a6a80, step: 0xf4f9ff, platform: 0xa8754a, wall: 0xa8bcd0 } },
 		// 가운데 스키 롯지(목재색 지붕), 리프트 기둥, 양옆 눈 둔덕(모글)
 		half: [B(-12, -8, 5, 1.0, 5, 0, 'crate'), B(12, -8, 5, 1.0, 5, 0, 'crate'), B(-7, -14, 1.6, 5, 1.6, 0, 'pillar'), B(7, -14, 1.6, 5, 1.6, 0, 'pillar'),
@@ -67,23 +68,19 @@ const DEFS = {
 	},
 	// 스토리 전용: 산 입구(바위·소나무·흙길). 산봉우리와 숲은 engine/arena.js가 외벽 밖에 그린다.
 	mountain: {
-		name: '산 입구', theme: { sky: [0x4a78b8, 0xa9c8e0, 0xf3e6d0], fog: 0xb4c4cc, fogDensity: 0.013, sun: 0xffe2b8, sunPos: [-16, 20, -18],
+		name: '산 입구', theme: { sky: [0x4a78b8, 0xa9c8e0, 0xf3e6d0], fog: 0xb4c4cc, fogDensity: 0.0075, sun: 0xffe2b8, sunPos: [-16, 20, -18],
 			sunPower: 2.8, hemi: [0xcfe0f0, 0x4a5a40, 0.95], accent: 0x8fd060, floor: 'concrete', wall: 'concrete', crate: 'concrete', env: 1.0, scenery: 'mountain',
 			floorTint: 0x8a7a62, tints: { crate: 0x6e6a62, barrier: 0x8a6a48, pillar: 0x2f5a30, step: 0x7a7468, platform: 0x5c5850, wall: 0x6a665c } },
-		// 바위 무더기, 통나무 장벽, 소나무 기둥으로 길이 꺾이는 산길
-		half: [B(-12, -9, 5, 1.6, 4, 0, 'crate'), B(12, -9, 5, 1.6, 4, 0, 'crate'), B(-6, -15, 2.2, 5, 2.2, 0, 'pillar'), B(6, -15, 2.2, 5, 2.2, 0, 'pillar'),
-			B(0, -19, 8, 1.1, 1.5, 0, 'barrier'), B(-15, -18, 4, 2.4, 5, 0, 'crate'), B(15, -18, 4, 2.4, 5, 0, 'crate'), B(-5, -5, 3, 1.0, 2, 0, 'barrier'), B(5, -5, 3, 1.0, 2, 0, 'barrier')],
-		center: [B(0, 0, 5, 1.6, 5, 0, 'crate'), B(-10, 0, 2.2, 5, 2.2, 0, 'pillar'), B(10, 0, 2.2, 5, 2.2, 0, 'pillar')],
+		// 100m 산(core/mountain.js): 지형 높이 함수 + 입구~동굴 앞 산길 영역. 박스 충돌 대신 지형 충돌을 쓴다(buildTerrainMap).
+		terrain: true, half: [], center: [],
 	},
 	// 스토리 전용: 어두운 동굴. 천장·종유석·횃불 빛은 engine/arena.js(scenery 'cave')가 만든다.
 	cave: {
 		name: '동굴', theme: { sky: [0x06070a, 0x0c0e14, 0x14161c], fog: 0x1a1a24, fogDensity: 0.009, sun: 0xa8b8e0, sunPos: [0, 30, 0],
 			sunPower: 2.4, hemi: [0x9aa6c8, 0x4a3e34, 1.8], accent: 0xff8a3a, floor: 'concrete', wall: 'concrete', crate: 'concrete', env: 0.8, scenery: 'cave',
 			floorTint: 0x4a4038, tints: { crate: 0x5a5148, barrier: 0x6a5a44, pillar: 0x6a6258, step: 0x5a5148, platform: 0x4a4440, wall: 0x3a342e } },
-		// 큰 괴물이 돌아다닐 넓은 중앙 + 바위 기둥과 낮은 바위
-		half: [B(-13, -10, 5, 1.5, 4, 0, 'crate'), B(13, -10, 5, 1.5, 4, 0, 'crate'), B(-7, -17, 2.6, 6, 2.6, 0, 'pillar'), B(7, -17, 2.6, 6, 2.6, 0, 'pillar'),
-			B(-17, -16, 4, 2.4, 4, 0, 'crate'), B(17, -16, 4, 2.4, 4, 0, 'crate'), B(0, -19, 6, 1.1, 1.5, 0, 'barrier')],
-		center: [B(-9, 0, 2.6, 6, 2.6, 0, 'pillar'), B(9, 0, 2.6, 6, 2.6, 0, 'pillar')],
+		// 박스 벽·기둥 없이 둥근 천연 동굴(CAVE). 경계는 투명 영역(caveZone), 모습은 engine/arena.js가 만든다.
+		cave: true, half: [], center: [],
 	},
 	vault: {
 		name: 'NEON VAULT', theme: { sky: [0x05030c, 0x1a0b33, 0x3a1466], fog: 0x1a0c33, fogDensity: 0.012, sun: 0xb8a0ff, sunPos: [0, 26, 8],
@@ -118,9 +115,35 @@ function assemble(id, name, theme, props, spawns, extra = {}, dim = { hx: HX, hz
 	return { id, name, theme, hx: HX, hz: HZ, colliders, solids, spawns, waypoints, ...extra };
 }
 
+// 지형 맵: 충돌 배열에 terrain(x,z)·zone(x,z) 함수를 붙인다(core/collision.js가 읽는다). 박스는 산길 가까운 나무 줄기뿐.
+function buildTerrainMap(id, def) {
+	const d = mountainMapData();
+	const solids = [...d.trunks.map(e => ({ ...makeBox(e.cx, e.cz, e.w, 6, e.d, e.y - 1), kind: 'trunk', trim: false })), ...d.bridge.map(e => ({ ...makeBox(e.cx, e.cz, e.w, e.h, e.d, e.y), kind: 'bridge', trim: false }))];
+	const colliders = [...solids];
+	for (const a of [colliders, solids]) { a.terrain = terrainHeight; a.zone = inPlayZone; }
+	return { id, name: def.name, theme: def.theme, hx: 160, hz: 160, colliders, solids, spawns: d.spawns, waypoints: d.waypoints, terrain: true };
+}
+
+// 동굴: 바닥은 둥근 사각형(초타원 |x/ax|^4 + |z/az|^4 ≤ 1), 천장은 같은 모양의 돔(높이 roof).
+export const CAVE = { ax: 30, az: 36, roof: 24, shell: 2.5 };
+const sup = (x, z, ax, az) => (x / ax) ** 4 + (z / az) ** 4;
+export const caveZone = (x, z) => sup(x, z, CAVE.ax, CAVE.az) <= 1;
+// 천장 높이(벽 쪽으로 갈수록 낮아져 바닥과 이어진다)
+export function caveRoof(x, z) { const A = CAVE.ax + CAVE.shell, B = CAVE.az + CAVE.shell, s = sup(x, z, A, B); return s >= 1 ? 0 : CAVE.roof * (1 - s) ** 0.25; }
+function buildCaveMap(id, def) {
+	const { ax, az } = CAVE, floor = { minX: -ax - 4, maxX: ax + 4, minY: -1, maxY: 0, minZ: -az - 4, maxZ: az + 4 };
+	const solids = [], colliders = [floor];
+	for (const a of [colliders, solids]) a.zone = caveZone;
+	const spawns = [{ x: 0, z: -24 }, { x: -14, z: -23 }, { x: 14, z: -23 }, { x: 0, z: 24 }, { x: -14, z: 23 }, { x: 14, z: 23 }], waypoints = [];
+	for (let x = -ax + 2; x <= ax - 2; x += 3) for (let z = -az + 2; z <= az - 2; z += 3) if (sup(x, z, ax - 1.5, az - 1.5) <= 1) waypoints.push({ x, z });
+	return { id, name: def.name, theme: def.theme, hx: ax, hz: az, colliders, solids, spawns, waypoints, cave: true };
+}
+
 export function buildMap(id) {
 	const def = DEFS[id];
 	if (!def) throw new Error('unknown map ' + id);
+	if (def.terrain) return buildTerrainMap(id, def);
+	if (def.cave) return buildCaveMap(id, def);
 	const props = [...mirror(def.half), ...def.center];
 	const spawns = [{ x: 0, z: -24 }, { x: -14, z: -23 }, { x: 14, z: -23 }, { x: 0, z: 24 }, { x: -14, z: 23 }, { x: 14, z: 23 }];
 	return assemble(id, def.name, def.theme, props, spawns);

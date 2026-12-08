@@ -114,6 +114,8 @@ body.is-touch #slots { display: none; }
 #t-jump { right: calc(12vw - var(--b) / 2); bottom: calc(24vh - var(--b) / 2); }
 #t-slide { right: calc(25vw - var(--b) / 2); bottom: calc(21vh - var(--b) / 2); font-size: 11px; }
 #t-reload { right: calc(30vw - var(--b) / 2); bottom: calc(38vh - var(--b) / 2); }
+#t-dash { right: calc(36vw - var(--b) / 2); bottom: calc(20vh - var(--b) / 2); font-size: 12px; background: linear-gradient(to top, rgba(10,14,22,.6) var(--cd, 0%), rgba(64,170,255,.45) var(--cd, 0%)) !important; border-color: rgba(120,200,255,.85) !important; }
+#t-dash.cool { color: rgba(255,255,255,.5); }
 #t-slots { position: absolute; top: 12px; right: 14px; display: flex; gap: 8px; }
 #t-slots .slot { position: relative; }
 #touch button.active { background: rgba(255,178,62,.45); border-color: #fff; box-shadow: 0 0 12px rgba(255,178,62,.7); }
@@ -315,3 +317,17 @@ body.is-touch #lb-play { width: 120px; padding: 6px 0; font-size: 17px; letter-s
 #cine-tag { font-style: normal; color: var(--dim); font-size: 13px; margin-left: 12px; letter-spacing: .08em; }
 #cine small[data-who="나"] { color: #7ad8ff; } #cine small[data-who="친구"] { color: #ffd27a; } #cine small[data-who="보안요원"] { color: #ff8a8a; } #cine small[data-who="내레이션"] { color: #b9c0cc; }
 #s-choice #ch-prompt { font-size: clamp(20px, 2.6vw, 30px); margin-bottom: 22px; }
+
+/* 여정 탐험 목표 */
+#objective { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; padding: 10px 18px; border-radius: 12px; background: rgba(8,12,20,.55); border: 1px solid rgba(255,208,96,.55); color: #fff; font-size: 16px; letter-spacing: .02em; backdrop-filter: blur(3px); pointer-events: none; }
+#objective b { font-weight: 700; } #objective span { color: #ffd060; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* 여정(스토리) 화면 */
+#journey { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+#journey .jbar { height: 14px; border-radius: 8px; background: rgba(255,255,255,.12); overflow: hidden; } #journey .jbar i { display: block; height: 100%; background: linear-gradient(90deg, #7ad8ff, #ffd060); }
+#journey .jpct { font-size: 44px; font-weight: 800; } #journey .jpct small { font-size: 16px; font-weight: 500; color: #9fb0c8; margin-left: 8px; }
+#journey .jnext { color: #cfd8e8; } #journey .jsaved { color: #8fa0b8; font-size: 13px; }
+#journey .jsteps { display: flex; flex-direction: column; gap: 6px; } #journey .jsteps div { padding: 8px 12px; border-radius: 8px; background: rgba(255,255,255,.05); color: #8fa0b8; font-size: 14px; }
+#journey .jsteps div.done { color: #cfe8d8; } #journey .jsteps div.done::before { content: '✓ '; color: #6aff9a; } #journey .jsteps div.cur { background: rgba(255,208,96,.14); color: #fff; border: 1px solid rgba(255,208,96,.5); } #journey .jsteps div.cur::before { content: '▶ '; color: #ffd060; }
+#journey .jbtns { display: flex; gap: 10px; } #journey .jbtns button { flex: 1; }
+#save-toast { position: fixed; right: 20px; bottom: 20px; z-index: 50; padding: 10px 16px; border-radius: 10px; background: rgba(8,12,20,.8); border: 1px solid rgba(106,255,154,.5); color: #fff; font-size: 14px; transition: opacity .4s; pointer-events: none; }
+#journey .jbtns button:not(.primary) { background: rgba(255,255,255,.08); color: #fff; border: 1px solid rgba(255,255,255,.3); }

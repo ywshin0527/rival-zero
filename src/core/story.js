@@ -5,13 +5,23 @@ export const CAST = {
 	나: { id: 'me', tag: '주인공' },
 	친구: { id: 'friend', tag: '단짝 친구' },
 	보안요원: { id: 'guard', tag: '산 입구 보안요원' },
-	괴물: { id: 'monster', tag: '동굴의 중간보스' },
+	괴물: { id: 'monster', tag: '동굴의 중간보스', scale: 5.5 },
 };
 export const NARRATOR_NAMES = ['SYSTEM', '내레이션'];
 
 export const CHAPTERS = [
 	{ id: 'c1', title: '아빠의 행방불명', sub: '카타나 연습 대전', color: 0x7ad8ff,
 		scene: { mapId: 'foundry', mood: 'dawn', cast: ['친구'] },
+		// 왜 아빠가 그리운지: 이야기 맨 앞의 추억 장면(주인공 혼자, 해 질 녘)
+		memory: [
+			{ who: '내레이션', text: "어릴 적, 아빠는 주말마다 나를 데리고 뒷산에 올랐다. 내 손을 꼭 잡고, 내가 지치면 업어 주면서." },
+			{ who: '내레이션', text: "산꼭대기에 오르면 아빠는 늘 같은 말을 했다. \"높은 곳에 서면, 지켜야 할 것들이 다 보인단다.\"" },
+			{ who: '내레이션', text: "카타나를 쥐는 법도, 넘어져도 다시 일어나는 법도 전부 아빠가 가르쳐 줬다. 내가 이기면 아빠는 나보다 더 크게 웃었다." },
+			{ who: '내레이션', text: "전쟁터로 떠나던 날 새벽, 아빠는 내 머리를 쓰다듬으며 약속했다. \"금방 돌아올게. 그때까지 네가 우리 집을 지켜 줘.\"" },
+			{ who: '내레이션', text: "그게 아빠의 마지막 목소리였다. 아빠가 깎아 준 낡은 목검은 아직도 내 방 벽에 걸려 있다." },
+			{ who: '나', text: "아빠… 보고 싶어요. 금방 온다고 약속했잖아요." },
+			{ who: '나', text: "기다리기만 하진 않을 거예요. 내가 찾으러 갈게요." },
+		],
 		intro: [
 			{ who: '내레이션', text: "우리 아빠는 군인이다. 그런데 이번에 일어난 전쟁 이후, 아빠는 행방불명이 됐다." },
 			{ who: '나', text: "아빠는 꼭 살아 계실 거야. 그때까지 나도 강해져야 해." },
@@ -24,8 +34,9 @@ export const CHAPTERS = [
 		choice: { prompt: '친구가 카타나 대전을 신청했다.', accept: '수락한다', refuse: '거절한다',
 			refused: [{ who: '친구', text: "에이, 그러지 말고~ 한 번만! 진짜 딱 세 판만 하자!" }],
 			accepted: [{ who: '나', text: "좋아, 해 보자!" }, { who: '친구', text: "그래야지! 봐주기 없기다!" }] },
-		fight: { mapId: 'foundry', equip: 'katana', toWin: 3, botToWin: 3, label: '친구',
-			foe: { name: '친구', cast: 'friend', weapon: 'katana', difficulty: 2, hp: 200, color: 0x5a8fd8 } },
+		fight: { mapId: 'foundry', equip: 'katana', only: 'katana', rule: '오늘은 카타나만 사용한다', toWin: 3, botToWin: 3, label: '친구',
+			// 챕터가 갈수록 어려워진다: 1장 카타나 대전은 쉽게(난이도 1, 느리게 벤다), 2장 보안요원은 보통, 3장 괴물(중간보스)은 더 어렵게(최종 보스는 그보다 위).
+			foe: { name: '친구', cast: 'friend', weapon: 'katana', difficulty: 1, meleeCd: 2.6, hp: 200, color: 0x5a8fd8 } },
 		outro: [
 			{ who: '친구', text: "큭… 많이 늘었네." },
 			{ who: '나', text: "아빠가 가르쳐 준 대로 했을 뿐이야." },
@@ -45,8 +56,16 @@ export const CHAPTERS = [
 			{ who: '친구', text: "인원은 다섯 명… 우리는 둘이야." },
 			{ who: '나', text: "그래도 아빠를 찾아야 해. 돌격소총을 들어!" },
 		],
-		fight: { mapId: 'mountain', equip: 'vx7', toWin: 5, botToWin: 2, label: '보안요원', counter: true, versus: '2 : 5',
-			foe: { name: '보안요원', cast: 'guard', weapon: 'katana', difficulty: 2, hp: 200, color: 0x2a2f38 } },
+		// 산 입구 산길(core/mountain.js)을 막은 보안요원 5명: 길을 막는 3명(카타나)과 산비탈 위(길보다 높은 곳)에서 쏘는 사수 2명(돌격소총)이 동시에 싸운다.
+		// post { t: 산길 위치 0~1, off: 길 중심에서 산 안쪽(+)·바깥(−) m }. 친구가 곁에서 같이 싸운다.
+		fight: { mapId: 'mountain', equip: 'vx7', toWin: 1, botToWin: 2, label: '보안요원', counter: true, versus: '2 : 5', ally: true, playerSpawn: 'south', rule: '산을 막은 보안요원 5명을 쓰러트려라',
+			foe: { name: '보안요원', cast: 'guard', weapon: 'katana', difficulty: 3, hp: 200, color: 0x2a2f38, post: { t: 0.05, off: -2 } },
+			squad: [
+				{ name: '보안요원', cast: 'guard', weapon: 'katana', difficulty: 3, hp: 200, post: { t: 0.047, off: 2 } },
+				{ name: '보안요원', cast: 'guard', weapon: 'katana', difficulty: 3, hp: 200, post: { t: 0.056, off: 0 } },
+				{ name: '보안요원', cast: 'guard', weapon: 'vx7', difficulty: 3, hp: 200, stationary: true, high: true, post: { t: 0.075, off: 1.5, bridge: true } }, // 산길 위 나무 다리 위
+				{ name: '보안요원', cast: 'guard', weapon: 'vx7', difficulty: 3, hp: 200, stationary: true, high: true, post: { t: 0.075, off: -6, bridge: true } },
+			] },
 		outro: [
 			{ who: '내레이션', text: "보안요원들이 모두 쓰러졌다. 마지막 한 명이 숨을 몰아쉬며 입을 열었다." },
 			{ who: '보안요원', text: "너희 아빠는… 아마 저 꼭대기에… 큭!" },
@@ -61,10 +80,14 @@ export const CHAPTERS = [
 			{ who: '내레이션', text: "그때 뒤에서 소리가 들렸다. 나는 친구가 과자를 먹고 있는 줄 알았다." },
 			{ who: '친구', text: "…나 아니야. 나 지금 아무것도 안 먹고 있는데?" },
 			{ who: '내레이션', text: "뒤를 돌아보니, 거대한 괴물이 우리를 내려다보고 있었다." },
-			{ who: '나', text: "도, 도망… 아니, 싸워야 해! 총을 들어!" },
+			{ who: '나', text: "도, 도망… 아니, 싸워야 해! 총을 들어! Q를 눌러 대시로 피할 수 있어!" },
 		],
-		fight: { mapId: 'cave', equip: 'vx7', toWin: 2, botToWin: 2, label: '괴물', counter: true, versus: '중간보스',
-			foe: { name: '괴물', cast: 'monster', weapon: 'smash', difficulty: 3, hp: 800, scale: 2.3, color: 0x5a4a48 } },
+		fight: { mapId: 'cave', equip: 'vx7', toWin: 1, botToWin: 2, label: '괴물', counter: true, versus: '중간보스', ally: true, dash: true, playerSpawn: 'south', rule: '붉은 원에 주먹·고드름이 떨어져요! Q(모바일 DASH)로 피하세요', infiniteAmmo: true,
+			foe: { name: '괴물', cast: 'monster', weapon: 'smash', difficulty: 4, hp: 2500, scale: 5.5, color: 0x5a4a48, moveMult: 0.5, post: { x: 0, z: -10 },
+				// 느린 펀치: windup초 동안 주먹을 젖히며 조준점(붉은 원)이 나를 follow m/s로 따라오다가 마지막 lock초에 고정 → 대시로 빠져나가야 한다
+				// 주먹: 붉은 원으로 주먹이 날아온다(fly초). 땅 찍기(slam): 쾅 찍으면 천장에서 고드름(icicles)이 붉은 원 자리로 떨어진다(fall초 뒤)
+				punch: { windup: 1.8, lock: 0.45, follow: 9, radius: 4.2, reach: 22, fly: 0.35, trigger: 26 },
+				slam: { windup: 1.2, icicles: 7, radius: 2.4, spread: 9, fall: 1.2, dmg: 45 } } },
 		outro: [
 			{ who: '내레이션', text: "괴물은 우리 총에도 좀처럼 끄떡하지 않았다. 피가 우리보다 훨씬 많았고, 무기는 없지만 몸 자체가 엄청나게 컸다." },
 			{ who: '친구', text: "멈추지 마! 계속 쏴!!!" },
@@ -82,13 +105,35 @@ export const CHAPTERS = [
 			{ who: '내레이션', text: "부서진 팔 속에서는 피도 뼈도 아닌, 금속과 끊어진 전선이 불꽃을 튀겼다. 친구의 팔은 로봇이었다.", act: '괴물:fall' },
 			{ who: '나', text: "너… 그 팔… 뭐야? 너, 사람이 아니었어…?" },
 			{ who: '내레이션', text: "나는 너무 놀란 나머지, 반사적으로 총을 쏘고 말았다.", act: '나:shoot' },
-			{ who: '내레이션', text: "총알은 친구의 심장에 정확히 맞았다." },
-			{ who: '친구', text: "…놀라게 해서… 미안해." },
-			{ who: '내레이션', text: "친구는 그대로 쓰러졌다. 그리고 다시는 움직이지 않았다.", act: '친구:fall' },
+			{ who: '내레이션', text: "총알은 친구의 심장에 정확히 맞았다. 친구는 가슴을 움켜쥐었고, 손가락 사이로 붉은 피가 번져 나왔다.", act: '친구:bleed' },
+			{ who: '친구', text: "…놀라게 해서… 미안해. 나… 사람이 되고… 싶었는데…" },
+			{ who: '내레이션', text: "친구는 비틀거리다 무릎이 꺾이며 쓰러졌다. 바닥에 피가 천천히 번져 갔다. 그리고 다시는 움직이지 않았다.", act: '친구:fall' },
 			{ who: '나', text: "아… 아아… 내가… 내가 무슨 짓을…" },
 			{ who: '내레이션', text: "아빠도, 하나뿐인 친구도. 나는 모든 것을 잃었다. 깊은 절망감이 나를 덮쳤다." },
 		] },
 ];
+// ---- 이어지는 여정(챕터 선택 대신): 단계를 차례로 진행하고, 단계를 마칠 때마다 자동 저장 + 진행률(%) ----
+// kind: cine(컷신) / fight(전투, pre 컷신 → 전투 → 이기면 outro) / explore(맵을 직접 걸어서 목표 지점까지)
+// explore.from/to: { t, off } 산길 위치 또는 { cave: true } 동굴 입구. w = 진행률 가중치. 이어질 이야기(준비 중)는 JOURNEY_PLANNED.
+export const JOURNEY = [
+	{ id: 'memory', kind: 'cine', ch: 0, lines: 'memory', title: '아빠와의 추억', scene: { mapId: 'foundry', mood: 'dusk', cast: [] }, w: 3 },
+	{ id: 'duel', kind: 'fight', ch: 0, pre: ['intro', 'choice'], title: '친구와 카타나 연습', w: 10 },
+	{ id: 'news', kind: 'cine', ch: 1, lines: 'intro', title: '신문 기사', w: 2 },
+	{ id: 'climb1', kind: 'explore', mapId: 'mountain', from: { t: 0.004, off: 0 }, to: { t: 0.036, off: 0 }, title: '산 입구로', goal: '산길을 따라 올라가세요', w: 5 },
+	{ id: 'guards', kind: 'fight', ch: 1, pre: ['before'], title: '산 입구의 보안요원', w: 10 },
+	{ id: 'climb2', kind: 'explore', mapId: 'mountain', from: { t: 0.062, off: 0 }, to: { cave: true }, title: '산길을 올라 동굴로', goal: '산길을 올라 동굴을 찾으세요', w: 12 },
+	{ id: 'cave', kind: 'fight', ch: 2, pre: ['intro'], title: '동굴의 괴물', w: 12 },
+	{ id: 'loss', kind: 'cine', ch: 3, lines: 'intro', title: '다 잃은 나', w: 6 },
+];
+export const JOURNEY_PLANNED = 40; // 아직 만들지 않은 뒷이야기의 몫(진행률 계산용)
+// 진행률: 마친 단계 가중치 / (전체 + 준비 중) → 0~100 정수
+export function journeyPercent(done) {
+	const all = JOURNEY.reduce((a, s) => a + s.w, 0) + JOURNEY_PLANNED, got = JOURNEY.slice(0, Math.max(0, Math.min(done, JOURNEY.length))).reduce((a, s) => a + s.w, 0);
+	return Math.round(got / all * 100);
+}
+// 예전 저장(챕터 번호 story)을 여정 단계로: 챕터 n을 깼으면 그 챕터 다음 단계부터
+export function journeyFromChapter(story = 0) { return [0, 2, 5, 7, 8][Math.max(0, Math.min(4, story))]; }
+
 // 아직 열리지 않은 챕터 (제목은 이야기가 정해지면 채운다)
 export const COMING_CHAPTERS = 3;
 export const TOTAL_CHAPTERS = CHAPTERS.length + COMING_CHAPTERS;

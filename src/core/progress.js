@@ -3,6 +3,7 @@ import { SKINS, WEAPONS, WEAPON_ORDER, DEFAULT_LOADOUT } from './weapons.js';
 import { DAILY_MISSIONS, RULES } from './rules.js';
 import { latestPatch } from './patchnotes.js';
 import { SNOW, rollBoxSkin } from './snow.js';
+import { journeyFromChapter } from './story.js';
 
 // 게임 이름을 바꿔도 기존 저장 데이터가 유지되도록 키는 그대로 둔다
 export const SAVE_KEY = 'rival-zero-save-v1';
@@ -50,6 +51,14 @@ export function clearChapter(save, index) {
 	return s;
 }
 
+// 여정 진행: 지금 단계(save.journey)를 마쳤을 때만 다음 단계로(다시 보기는 진행에 영향 없음). 예전 저장은 챕터 번호에서 옮겨 온다.
+export const journeyStep = save => save.journey ?? journeyFromChapter(save.story ?? 0);
+export function advanceJourney(save, step) {
+	const s = JSON.parse(JSON.stringify(save)), cur = journeyStep(s);
+	s.journey = step === cur ? cur + 1 : cur; s.journeySavedAt = Date.now();
+	return s;
+}
+
 export function applyResult(save, r, today = todayKey()) {
 	const s = JSON.parse(JSON.stringify(rollDaily(save, today)));
 	s.rp = Math.max(0, s.rp + r.rp);
@@ -59,6 +68,7 @@ export function applyResult(save, r, today = todayKey()) {
 	if (r.won) s.stats.wins++;
 	s.stats.kills += r.kills; s.stats.deaths += r.deaths; s.stats.headshots += r.headshots;
 	if (r.won && r.chapterIndex !== undefined && r.chapterIndex === (s.story ?? 0)) s.story = (s.story ?? 0) + 1;
+	if (r.won && r.journeyStep !== undefined) { const cur = journeyStep(s); s.journey = r.journeyStep === cur ? cur + 1 : cur; s.journeySavedAt = Date.now(); }
 	// 일일 임무 진행 + 새로 달성한 임무의 보상 지급
 	s.daily.play++; s.daily.kills += r.kills; s.daily.headshots = (s.daily.headshots ?? 0) + r.headshots; if (r.won) s.daily.wins++;
 	for (const m of dailyStatus(s)) if (m.done && !s.daily.paid.includes(m.id)) { s.daily.paid.push(m.id); s.coins += m.reward; }
