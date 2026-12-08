@@ -3,10 +3,10 @@ import * as THREE from 'three';
 // 스토리 등장인물 모델: 실제 사람 비율(약 7.5등신), 눈(흰자·홍채·눈꺼풀)·코·입술·귀가 있는 얼굴, 직물 질감 옷, 머리카락 뭉치.
 // 기존 createHumanoid 와 같은 userData(legL/legR/armL/armR/torso/head)를 가져서 animateHumanoid·봇 메시로 그대로 쓸 수 있다. 정면 = +z.
 const ROLES = {
-	me: { skin: 0xd9ad88, hair: 0x15110e, hairStyle: 'short', top: 0x4a5560, topAccent: 0xe8ecef, pants: 0x1f232b, shoes: 0xe4e4e4, iris: 0x3a2a1c, helm: 0xdfe6ee, visor: 0x6ad0ff, kind: 'jacket' },
-	friend: { skin: 0xe8c3a0, hair: 0x4a3020, hairStyle: 'swoop', top: 0x2f5fa8, topAccent: 0x1c3a6e, pants: 0x3a3f4a, shoes: 0x2a2a2e, iris: 0x4a6a8a, helm: 0x2f5fa8, visor: 0x7aa0ff, kind: 'hoodie' },
+	me: { skin: 0xd9ad88, hair: 0x15110e, hairStyle: 'short', top: 0x4a5560, topAccent: 0xe8ecef, pants: 0x1f232b, shoes: 0xe4e4e4, iris: 0x3a2a1c, helm: 0xdfe6ee, armor: 0x5a6672, padScale: 1, visor: 0x6ad0ff, kind: 'jacket' },
+	friend: { skin: 0xe8c3a0, hair: 0x4a3020, hairStyle: 'swoop', top: 0x2f5fa8, topAccent: 0x1c3a6e, pants: 0x3a3f4a, shoes: 0x2a2a2e, iris: 0x4a6a8a, helm: 0x2f5fa8, armor: 0x34527e, padScale: 1, visor: 0x7aa0ff, kind: 'hoodie' },
 	monster: { skin: 0x5a4a48, hair: 0x120c0c, hairStyle: 'cap', top: 0x3a2c2c, topAccent: 0x241a1a, pants: 0x2a2020, shoes: 0x1a1212, iris: 0xaa2010, kind: 'jacket', vest: false },
-	guard: { skin: 0xc9a384, hair: 0x101010, hairStyle: 'cap', top: 0x1a1d22, topAccent: 0x3a3f48, pants: 0x16181c, shoes: 0x0c0c0e, iris: 0x2a1c14, helm: 0x1b1e24, visor: 0xff5040, kind: 'tactical', vest: true },
+	guard: { skin: 0xc9a384, hair: 0x101010, hairStyle: 'cap', top: 0x1a1d22, topAccent: 0x3a3f48, pants: 0x16181c, shoes: 0x0c0c0e, iris: 0x2a1c14, helm: 0x1b1e24, armor: 0x3a3f4a, padScale: 1.3, visor: 0xff5040, kind: 'tactical', vest: true },
 };
 
 function fabric(color, scale = 1) { // 직물 무늬(가는 격자 + 잡음)를 색에 곱하는 작은 텍스처
@@ -17,6 +17,16 @@ function fabric(color, scale = 1) { // 직물 무늬(가는 격자 + 잡음)를 
 	const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2 * scale, 2 * scale); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
+function panel(color) {
+	const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), col = new THREE.Color(color);
+	g.fillStyle = '#' + col.getHexString(); g.fillRect(0, 0, 128, 128);
+	for (let i = 0; i < 900; i++) { const v = Math.random(); g.fillStyle = `rgba(${v > 0.5 ? 255 : 0},${v > 0.5 ? 255 : 0},${v > 0.5 ? 255 : 0},${0.03 + Math.random() * 0.05})`; g.fillRect(Math.random() * 128, Math.random() * 128, 1 + Math.random() * 3, 1); } // 잡음·긁힘
+	g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 2; g.strokeRect(3, 3, 122, 122); g.beginPath(); g.moveTo(0, 64); g.lineTo(128, 64); g.moveTo(64, 0); g.lineTo(64, 128); g.stroke(); // 패널 이음선
+	g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 1; g.strokeRect(5, 5, 118, 118);
+	g.fillStyle = 'rgba(0,0,0,.35)'; for (let y = 76; y < 124; y += 8) for (let x = 12; x < 116; x += 12) g.fillRect(x, y, 8, 3); // MOLLE 슬롯
+	const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+
 export function createPerson(roleId, opts = {}) {
 	const R = ROLES[roleId] ?? ROLES.me, tint = opts.tint, root = new THREE.Group();
 	const skinM = new THREE.MeshPhysicalMaterial({ color: R.skin, roughness: 0.5, sheen: 0.35, sheenColor: new THREE.Color(0xffc4b0), sheenRoughness: 0.6, clearcoat: 0.06 });
@@ -24,15 +34,28 @@ export function createPerson(roleId, opts = {}) {
 	const topM = cloth(tint ?? R.top), accM = cloth(R.topAccent), pantsM = cloth(R.pants, 0.8);
 	const shoeM = new THREE.MeshStandardMaterial({ color: R.shoes, roughness: 0.6, metalness: 0.05 }), hairM = new THREE.MeshStandardMaterial({ color: R.hair, roughness: 0.5, metalness: 0.1 });
 	const dark = new THREE.MeshStandardMaterial({ color: 0x0d0e11, roughness: 0.5, metalness: 0.4 });
+	const human = roleId !== 'monster';
+	const plateM = new THREE.MeshStandardMaterial({ color: 0xffffff, map: panel(R.armor ?? 0x22262d), roughness: 0.55, metalness: 0.2 });
+	const padM = new THREE.MeshPhysicalMaterial({ color: R.helm ?? R.topAccent, roughness: 0.3, metalness: 0.55, clearcoat: 0.7, clearcoatRoughness: 0.15, side: THREE.DoubleSide }); // 보호대(헬멧과 같은 색)
+	const glowM = new THREE.MeshBasicMaterial({ color: R.visor ?? 0xffffff }); // 발광 라인
 	const mk = (g, m, x, y, z, parent = root) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; parent.add(o); return o; };
 
-	// 다리 + 신발
+	// 다리: 가늘어지는 허벅지·정강이, 무릎·정강이 보호대, 부츠
 	const legL = new THREE.Group(), legR = new THREE.Group(); legL.position.set(-0.1, 0.92, 0); legR.position.set(0.1, 0.92, 0);
 	for (const l of [legL, legR]) {
-		mk(new THREE.CapsuleGeometry(0.075, 0.5, 5, 12), pantsM, 0, -0.27, 0, l).scale.set(1, 1, 1.05); // 허벅지
-		mk(new THREE.CapsuleGeometry(0.058, 0.4, 5, 12), pantsM, 0, -0.7, 0.01, l); // 정강이
-		const shoe = mk(new THREE.CapsuleGeometry(0.052, 0.17, 4, 10), shoeM, 0, -0.9, 0.07, l); shoe.rotation.x = Math.PI / 2;
-		mk(new THREE.BoxGeometry(0.1, 0.02, 0.26), dark, 0, -0.945, 0.07, l);
+		const sd = l === legR ? 1 : -1;
+		mk(new THREE.CylinderGeometry(0.084, 0.062, 0.5, 18), pantsM, 0, -0.27, 0, l).scale.set(1, 1, 1.05); // 허벅지
+		mk(new THREE.SphereGeometry(0.063, 14, 12), pantsM, 0, -0.52, 0, l); // 무릎
+		mk(new THREE.CylinderGeometry(0.062, 0.046, 0.4, 16), pantsM, 0, -0.72, 0.005, l); // 정강이
+		if (human) {
+			const kp = mk(new THREE.SphereGeometry(0.058, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), padM, 0, -0.525, 0.03, l); kp.rotation.x = Math.PI / 2; kp.scale.set(1.1, 0.75, 1.15); // 무릎 보호대
+			mk(new THREE.BoxGeometry(0.07, 0.24, 0.028), plateM, 0, -0.72, 0.052, l); // 정강이 보호대
+			mk(new THREE.BoxGeometry(0.012, 0.2, 0.006), glowM, 0, -0.72, 0.068, l); // 발광 라인
+			if (sd > 0) { mk(new THREE.BoxGeometry(0.05, 0.15, 0.1), plateM, 0.088, -0.28, 0.01, l); mk(new THREE.BoxGeometry(0.052, 0.03, 0.102), padM, 0.088, -0.2, 0.01, l); } // 허벅지 파우치
+		}
+		mk(new THREE.CylinderGeometry(0.053, 0.059, 0.2, 18), shoeM, 0, -0.85, 0.005, l); // 부츠 목
+		const toe = mk(new THREE.CapsuleGeometry(0.052, 0.13, 4, 12), shoeM, 0, -0.915, 0.07, l); toe.rotation.x = Math.PI / 2; toe.scale.set(1, 1, 0.85); // 발
+		mk(new THREE.BoxGeometry(0.108, 0.024, 0.285), dark, 0, -0.952, 0.07, l); // 밑창
 		root.add(l);
 	}
 	// 몸통
@@ -42,9 +65,19 @@ export function createPerson(roleId, opts = {}) {
 	mk(new THREE.BoxGeometry(0.34, 0.035, 0.22), dark, 0, -0.34, 0, torso); // 벨트
 	mk(new THREE.SphereGeometry(0.165, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), topM, 0, 0.29, 0, torso).scale.set(1.42, 0.22, 0.64); // 둥근 어깨선
 	for (const sx of [-1, 1]) mk(new THREE.SphereGeometry(0.05, 14, 12), topM, sx * 0.232, 0.25, 0, torso); // 어깨
-	if (R.kind === 'jacket') { mk(new THREE.BoxGeometry(0.02, 0.5, 0.012), accM, 0, 0.0, 0.1, torso); for (const sx of [-1, 1]) mk(new THREE.BoxGeometry(0.015, 0.4, 0.012), accM, sx * 0.2, 0.0, 0.04, torso).rotation.z = sx * 0.05; }
-	if (R.kind === 'hoodie') { const hd = mk(new THREE.TorusGeometry(0.085, 0.03, 10, 20, Math.PI * 1.3), topM, 0, 0.27, -0.03, torso); hd.rotation.set(Math.PI / 2.3, 0, Math.PI * 0.35); mk(new THREE.BoxGeometry(0.18, 0.08, 0.02), accM, 0, -0.12, 0.1, torso); }
-	if (R.vest) { mk(new THREE.BoxGeometry(0.36, 0.34, 0.18), accM, 0, 0.05, 0.0, torso); for (const sx of [-1, 1]) mk(new THREE.BoxGeometry(0.07, 0.1, 0.05), dark, sx * 0.09, -0.05, 0.095, torso); mk(new THREE.BoxGeometry(0.1, 0.04, 0.02), new THREE.MeshStandardMaterial({ color: 0xd8d8d8, roughness: 0.5 }), 0.08, 0.17, 0.095, torso); }
+	if (!human && R.kind === 'jacket') { mk(new THREE.BoxGeometry(0.02, 0.5, 0.012), accM, 0, 0.0, 0.1, torso); for (const sx of [-1, 1]) mk(new THREE.BoxGeometry(0.015, 0.4, 0.012), accM, sx * 0.2, 0.0, 0.04, torso).rotation.z = sx * 0.05; }
+	if (human) { // 전술 장비: 플레이트 캐리어·앞뒤 방탄판·탄창 파우치·복부 판·목 보호대·백팩
+		mk(new THREE.CylinderGeometry(0.175, 0.132, 0.42, 28), plateM, 0, 0.07, 0, torso).scale.set(1.45, 1, 0.7); // 캐리어
+		mk(new THREE.CapsuleGeometry(0.095, 0.17, 5, 14), plateM, 0, 0.1, 0.12, torso).scale.set(1.5, 1, 0.4); // 앞 방탄판
+		mk(new THREE.CapsuleGeometry(0.095, 0.17, 5, 14), plateM, 0, 0.1, -0.12, torso).scale.set(1.5, 1, 0.4); // 뒤 방탄판
+		for (const sx of [-1, 1]) { mk(new THREE.BoxGeometry(0.055, 0.04, 0.215), plateM, sx * 0.13, 0.285, 0, torso); // 어깨끈
+			for (let i = 0; i < 3; i++) mk(new THREE.BoxGeometry(0.052, 0.085, 0.045), plateM, (sx * 0.5 + (i - 1) * 0) * 0 + (i - 1) * 0.075, -0.125, 0.105, torso); }
+		for (let i = 0; i < 3; i++) mk(new THREE.BoxGeometry(0.2 - i * 0.025, 0.04, 0.075), plateM, 0, -0.205 - i * 0.045, 0.085, torso); // 복부 판
+		mk(new THREE.BoxGeometry(0.17, 0.012, 0.012), glowM, 0, 0.255, 0.134, torso); // 가슴 발광 바
+		mk(new THREE.CylinderGeometry(0.062, 0.08, 0.06, 20), plateM, 0, 0.32, 0, torso); // 목 보호대
+		mk(new THREE.BoxGeometry(0.21, 0.27, 0.085), plateM, 0, 0.03, -0.2, torso); // 백팩
+		for (const sx of [-1, 1]) mk(new THREE.BoxGeometry(0.02, 0.02, 0.01), glowM, sx * 0.06, 0.12, -0.246, torso);
+	}
 
 	// 머리: 두개골 + 턱 + 코 + 입술 + 눈 + 귀 + 목
 	const head = new THREE.Group(); head.position.set(0, 1.63, 0); root.add(head);
@@ -83,28 +116,40 @@ export function createPerson(roleId, opts = {}) {
 
 	if (roleId !== 'monster') { // 사람은 얼굴 대신 매끈한 풀페이스 헬멧 + 검은 바이저 (얼굴 조각은 모두 치우고 목만 남긴다)
 		head.children.slice(1).forEach(o => head.remove(o));
-		const helmM = new THREE.MeshPhysicalMaterial({ color: R.helm, roughness: 0.28, metalness: 0.55, clearcoat: 0.8, clearcoatRoughness: 0.2 });
-		const glass = new THREE.MeshPhysicalMaterial({ color: 0x07090d, roughness: 0.03, metalness: 1, clearcoat: 1, emissive: R.visor, emissiveIntensity: 0.06 });
-		mk(new THREE.SphereGeometry(0.118, 36, 26), helmM, 0, 0.02, -0.004, head).scale.set(0.92, 1.04, 1.06); // 헬멧
-		mk(new THREE.SphereGeometry(0.08, 24, 16), helmM, 0, -0.07, 0.034, head).scale.set(0.95, 0.78, 0.98); // 턱 가드
-		const vz = mk(new THREE.SphereGeometry(0.1235, 36, 20, Math.PI * 0.07, Math.PI * 0.86, Math.PI * 0.35, Math.PI * 0.27), glass, 0, 0.02, -0.004, head); vz.scale.set(0.92, 1.04, 1.06); // 바이저
-		for (const sx of [-1, 1]) { const ear = mk(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 18), accM, sx * 0.108, 0.0, -0.01, head); ear.rotation.z = Math.PI / 2; } // 귀 덮개
-		mk(new THREE.BoxGeometry(0.012, 0.012, 0.2), accM, 0, 0.138, -0.004, head); // 정수리 마루
+		const helmM = new THREE.MeshPhysicalMaterial({ color: R.helm, roughness: 0.28, metalness: 0.45, clearcoat: 0.9, clearcoatRoughness: 0.15 });
+		const frameM = new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.4, metalness: 0.6 });
+		const glass = new THREE.MeshPhysicalMaterial({ color: 0x07090d, roughness: 0.03, metalness: 1, clearcoat: 1, emissive: R.visor, emissiveIntensity: 0.1 });
+		const sh = o => { o.scale.set(0.93, 1.04, 1.08); return o; };
+		sh(mk(new THREE.SphereGeometry(0.118, 40, 28), helmM, 0, 0.02, -0.004, head)); // 헬멧 셸
+		mk(new THREE.SphereGeometry(0.081, 26, 18), helmM, 0, -0.07, 0.034, head).scale.set(0.96, 0.78, 0.99); // 턱 가드
+		sh(mk(new THREE.SphereGeometry(0.1235, 40, 18, Math.PI * 0.06, Math.PI * 0.88, Math.PI * 0.32, Math.PI * 0.3), frameM, 0, 0.02, -0.004, head)); // 바이저 프레임
+		sh(mk(new THREE.SphereGeometry(0.1255, 40, 18, Math.PI * 0.1, Math.PI * 0.8, Math.PI * 0.35, Math.PI * 0.24), glass, 0, 0.02, -0.004, head)); // 바이저 렌즈
+		sh(mk(new THREE.SphereGeometry(0.1258, 40, 4, Math.PI * 0.1, Math.PI * 0.8, Math.PI * 0.592, Math.PI * 0.008), glowM, 0, 0.02, -0.004, head)); // 렌즈 아래 발광 선
+		for (let i = 0; i < 3; i++) mk(new THREE.BoxGeometry(0.05 - i * 0.008, 0.005, 0.01), frameM, 0, -0.085 - i * 0.012, 0.1 - i * 0.004, head); // 턱 환기구
+		const crest = mk(new THREE.CapsuleGeometry(0.009, 0.16, 4, 10), padM, 0, 0.138, -0.004, head); crest.rotation.x = Math.PI / 2; // 정수리 마루
+		for (const sx of [-1, 1]) {
+			const ear = mk(new THREE.CylinderGeometry(0.034, 0.034, 0.03, 22), frameM, sx * 0.108, 0.0, -0.01, head); ear.rotation.z = Math.PI / 2; // 귀 덮개
+			const ring = mk(new THREE.CylinderGeometry(0.037, 0.037, 0.006, 22), glowM, sx * 0.124, 0.0, -0.01, head); ring.rotation.z = Math.PI / 2; // 귀 덮개 발광 링
+			mk(new THREE.BoxGeometry(0.012, 0.03, 0.09), frameM, sx * 0.1, 0.07, 0.02, head).rotation.z = -sx * 0.35; // 옆 레일
+		}
+		const boom = mk(new THREE.CapsuleGeometry(0.004, 0.09, 3, 6), frameM, -0.112, -0.03, 0.05, head); boom.rotation.set(Math.PI / 2.4, 0, 0.5); // 마이크 붐
+		mk(new THREE.SphereGeometry(0.009, 8, 8), glowM, -0.085, -0.058, 0.098, head);
+		mk(new THREE.CylinderGeometry(0.0025, 0.0025, 0.16, 6), frameM, 0.1, 0.1, -0.09, head).rotation.x = -0.3; // 안테나
 	}
 	head.traverse(o => { if (o.isMesh) o.castShadow = false; });
 
 	// 팔
 	const armL = new THREE.Group(), armR = new THREE.Group(); armL.position.set(-0.238, 1.47, 0); armR.position.set(0.238, 1.47, 0);
 	const glove = new THREE.MeshStandardMaterial({ color: R.kind === 'tactical' ? 0x0c0c0e : 0x1d2026, roughness: 0.6, metalness: 0.1 });
-	const padM = new THREE.MeshPhysicalMaterial({ color: R.helm ?? R.topAccent, roughness: 0.35, metalness: 0.5, clearcoat: 0.6 }); // 어깨·팔꿈치 보호대(헬멧과 같은 색)
 	for (const a of [armL, armR]) {
 		const sd = a === armL ? -1 : 1;
-		mk(new THREE.SphereGeometry(0.062, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), padM, sd * 0.012, 0.03, 0, a).scale.set(1.1, 0.85, 1.05); // 어깨 보호대
+		mk(new THREE.SphereGeometry(0.062, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.62), padM, sd * 0.012, 0.03, 0, a).scale.setScalar(R.padScale ?? 1).multiply(new THREE.Vector3(1.1, 0.85, 1.05)); // 어깨 보호대
 		mk(new THREE.CylinderGeometry(0.05, 0.04, 0.3, 14), topM, 0, -0.16, 0, a); // 윗팔(아래로 가늘어짐)
 		const fore = new THREE.Group(); fore.position.set(0, -0.33, 0); a.add(fore); a.userData.fore = fore;
 		mk(new THREE.SphereGeometry(0.043, 14, 10), padM, 0, 0.0, -0.012, fore).scale.set(1, 0.9, 1); // 팔꿈치 보호대
 		mk(new THREE.CylinderGeometry(0.04, 0.032, 0.26, 14), topM, 0, -0.14, 0, fore); // 아랫팔
-		mk(new THREE.CylinderGeometry(0.036, 0.036, 0.05, 14), accM, 0, -0.2, 0, fore); // 소매 끝 띠
+		if (human) { mk(new THREE.CylinderGeometry(0.048, 0.043, 0.15, 18), plateM, 0, -0.17, 0, fore); mk(new THREE.CylinderGeometry(0.0485, 0.0485, 0.008, 18), glowM, 0, -0.105, 0, fore); } // 팔 보호대 + 발광 링
+		else mk(new THREE.CylinderGeometry(0.036, 0.036, 0.05, 14), accM, 0, -0.2, 0, fore); // 소매 끝 띠
 		mk(new THREE.BoxGeometry(0.062, 0.085, 0.05), glove, 0, -0.29, 0.005, fore); // 장갑 낀 손
 		const th = mk(new THREE.CapsuleGeometry(0.013, 0.04, 3, 6), glove, sd * -0.032, -0.275, 0.012, fore); th.rotation.z = sd * 0.5; // 엄지
 		a.rotation.z = sd * 0.07; // 몸에서 살짝 벌어지게
