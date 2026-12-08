@@ -101,7 +101,7 @@ test('스토리 데이터 참조 검증', () => {
 		assert.ok(MAP_IDS.includes(c.scene.mapId), c.id);
 		if (c.fight) { assert.ok(MAP_IDS.includes(c.fight.mapId), c.id); assert.ok(WEAPONS[c.fight.equip] && WEAPONS[c.fight.foe.weapon], c.id); }
 		if (c.fight) assert.ok(c.fight.foe.difficulty >= 1 && c.fight.foe.difficulty <= 8);
-		for (const l of [...c.intro, ...(c.outro ?? [])]) if (l.act) { const [n, what] = l.act.split(':'); assert.ok(CAST[n] && ['robot', 'shoot', 'fall', 'bleed'].includes(what), l.act); } // 컷신 act 검증
+		for (const l of [...c.intro, ...(c.outro ?? [])]) if (l.act) { const [n, what] = l.act.split(':'); assert.ok(CAST[n] && ['robot', 'shoot', 'fall', 'bleed', 'aim'].includes(what), l.act); } // 컷신 act 검증
 		for (const l of [...c.intro, ...(c.memory ?? []), ...(c.before ?? []), ...(c.outro ?? []), ...(c.choice?.refused ?? []), ...(c.choice?.accepted ?? [])]) assert.ok(CAST[l.who] || ['내레이션', 'SYSTEM'].includes(l.who), l.who);
 	}
 	assert.equal(CHAPTERS[0].fight.toWin, 3); assert.equal(CHAPTERS[0].fight.botToWin, 3); assert.ok(CHAPTERS[0].choice);

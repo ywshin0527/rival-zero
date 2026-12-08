@@ -94,7 +94,8 @@ export function createStoryCine(scene, spec = {}) {
 		act(a) {
 			if (!a) return; const [n, what] = a.split(':'), c = chars[n]; if (!c) return;
 			if (what === 'fall') c.dead = true;
-			else if (what === 'bleed') bleed(c);
+			else if (what === 'bleed') { c.aim = false; bleed(c); }
+			else if (what === 'aim') c.aim = true; // 조종당해 왼손을 들어 나를 겨눈다
 			else if (what === 'robot') { breakArm(c.m.userData.armR); spark = 2.2; sparkAt = c.m.localToWorld(new V3(0.3, 1.0, 0.3)); flash.color.set(0xffb060); flash.position.copy(sparkAt); }
 			else if (what === 'shoot') { flashT = 0.18; flash.color.set(0xffe0a0); flash.position.copy(c.m.localToWorld(new V3(0.15, 1.2, 0.9))); c.m.userData.torso.rotation.x = -0.12; }
 		},
@@ -102,7 +103,7 @@ export function createStoryCine(scene, spec = {}) {
 			t += dt; T += dt;
 			const s = ease(Math.min(1, t / 7));
 			for (const d of drops.slice()) { d.v.y -= 9.8 * dt; d.m.position.addScaledVector(d.v, dt); if (d.m.position.y <= 0.01) { d.m.position.y = 0.006; d.m.scale.set(2.5, 0.15, 2.5); drops.splice(drops.indexOf(d), 1); } } // 핏방울이 떨어져 바닥에 번진다
-			for (const [n, c] of Object.entries(chars)) { animateHumanoid(c.m, dt, 0, c.dead); c.m.userData.head.rotation.x = Math.sin(T * 0.7 + n.length) * 0.02; c.m.userData.torso.scale.y = 1 + Math.sin(T * 1.4) * (c.bleed ? 0.02 : 0.006); if (c.bleed) updateBleed(c, dt); } // 숨쉬기
+			for (const [n, c] of Object.entries(chars)) { animateHumanoid(c.m, dt, 0, c.dead); c.m.userData.head.rotation.x = Math.sin(T * 0.7 + n.length) * 0.02; c.m.userData.torso.scale.y = 1 + Math.sin(T * 1.4) * (c.bleed ? 0.02 : 0.006); if (c.bleed) updateBleed(c, dt); else if (c.aim) { const a = c.m.userData.armL; a.rotation.x = -1.45 + Math.sin(T * 9) * 0.03; a.rotation.z = -0.12; if (a.userData.fore) a.userData.fore.rotation.x = -0.05; c.m.userData.head.rotation.x = -0.05; } } // 숨쉬기
 			if (flashT > 0) { flashT -= dt; flash.intensity = flashT > 0 ? 120 : 0; } else if (spark > 0) { spark -= dt; flash.intensity = spark > 0 ? (Math.random() < 0.5 ? 40 : 6) : 0; } // 팔 스파크는 깜박인다
 			const [kind, who] = (shot.id ?? 'wide').split(':'), c = camFor(kind, who, s), k = performance.now() / 1000;
 			camera.position.set(c.p[0] + Math.sin(k * 0.9) * 0.01, c.p[1] + Math.cos(k * 1.3) * 0.008, c.p[2]);
