@@ -62,6 +62,25 @@ export function createHand(sd, mat, plateMat) {
 	return h;
 }
 
+// 2본 IK: arm(어깨)·fore(팔꿈치)를 돌려, 아랫팔 좌표계의 pocket 점(주먹이 감싸는 자리)이 root 공간의 target에 오게 한다.
+// 팔꿈치는 pole 방향(보통 아래·바깥)으로 굽힌다. 손 모델의 쥠 자리와 어긋나는 몇 cm는 반복 보정한다.
+function aimArm(root, arm, pocket, target, pole) {
+	const V = THREE.Vector3, fore = arm.userData.fore, L1 = -fore.position.y, L2 = pocket.length(), S = arm.position.clone(), goal = target.clone();
+	for (let it = 0; it < 6; it++) {
+		const d = goal.clone().sub(S), dist = THREE.MathUtils.clamp(d.length(), Math.abs(L1 - L2) + 0.02, L1 + L2 - 0.005), dh = d.normalize();
+		const a = (L1 * L1 - L2 * L2 + dist * dist) / (2 * dist), h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+		const perp = pole.clone().sub(dh.clone().multiplyScalar(pole.dot(dh))).normalize();
+		const E = S.clone().addScaledVector(dh, a).addScaledVector(perp, h), T = S.clone().addScaledVector(dh, dist);
+		const u = E.clone().sub(S).normalize(), f = T.clone().sub(E).normalize();
+		let zl = f.clone().sub(u.clone().multiplyScalar(f.dot(u))); zl = zl.lengthSq() < 1e-8 ? perp.clone() : zl.normalize();
+		const yl = u.clone().negate(), xl = new V().crossVectors(yl, zl);
+		arm.rotation.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xl, yl, zl), 'XYZ');
+		fore.rotation.set(-Math.acos(THREE.MathUtils.clamp(u.dot(f), -1, 1)), 0, 0);
+		root.updateMatrixWorld(true);
+		goal.add(target.clone().sub(fore.localToWorld(pocket.clone())));
+	}
+}
+
 export function createPerson(roleId, opts = {}) {
 	const R = ROLES[roleId] ?? ROLES.me, tint = opts.tint, root = new THREE.Group();
 	const skinM = new THREE.MeshPhysicalMaterial({ color: R.skin, roughness: 0.5, sheen: 0.35, sheenColor: new THREE.Color(0xffc4b0), sheenRoughness: 0.6, clearcoat: 0.06 });
@@ -197,11 +216,17 @@ export function createPerson(roleId, opts = {}) {
 		mk(new THREE.CylinderGeometry(0.04, 0.04, 0.008, 18), new THREE.MeshStandardMaterial({ color: 0x3a3320, roughness: 0.4, metalness: 0.8 }), 0, 0.105, 0, hold);
 		mk(new THREE.BoxGeometry(0.008, 0.78, 0.028), new THREE.MeshStandardMaterial({ color: 0xdfe4ea, roughness: 0.15, metalness: 1 }), 0, 0.5, 0, hold);
 		hold.rotation.set(Math.PI / 2 * 0.85, 0, 0); hold.position.set(-0.026, -0.34, 0.0); // 칼자루가 주먹 한가운데를 지나게
-	} else if (opts.hold === 'rifle') {
-		mk(new THREE.BoxGeometry(0.06, 0.08, 0.7), dark, 0, 0, -0.1, hold); mk(new THREE.BoxGeometry(0.04, 0.06, 0.22), dark, 0, -0.01, 0.4, hold); mk(new THREE.BoxGeometry(0.035, 0.12, 0.06), dark, 0, -0.09, 0.05, hold);
-		hold.rotation.set(Math.PI / 2, 0, 0); hold.position.set(0.0, -0.1, 0.07); // 총구가 앞(아랫팔 방향)을 향하게
+	} else if (opts.hold === 'rifle') { // 양손 소총: 오른손은 권총 손잡이, 왼손은 앞 손잡이(핸드가드)를 쥔다. 총은 오른팔에 붙여 조준할 때 함께 움직인다.
+		const rf = new THREE.Group(); hold.removeFromParent(); root.add(rf);
+		mk(new THREE.BoxGeometry(0.06, 0.08, 0.5), dark, 0, 0, -0.05, rf); mk(new THREE.BoxGeometry(0.04, 0.06, 0.22), dark, 0, -0.01, 0.33, rf); mk(new THREE.BoxGeometry(0.035, 0.12, 0.06), dark, 0, -0.09, 0.05, rf);
+		mk(new THREE.BoxGeometry(0.05, 0.05, 0.2), plateM, 0, -0.045, 0.12, rf); mk(new THREE.BoxGeometry(0.03, 0.14, 0.05), dark, 0, -0.1, -0.02, rf); // 핸드가드·탄창
+		const gun = new THREE.Vector3(0.09, 1.37, 0.42), pR = new THREE.Vector3(-0.026, -0.34, 0), pL = new THREE.Vector3(0.026, -0.34, 0);
+		aimArm(root, armR, pR, gun.clone().add(new THREE.Vector3(0, -0.09, 0.05)), new THREE.Vector3(0.6, -1, -0.3));
+		aimArm(root, armL, pL, gun.clone().add(new THREE.Vector3(0, -0.045, 0.12)), new THREE.Vector3(-0.4, -1, 0));
+		rf.position.copy(gun); rf.updateMatrix(); rf.updateMatrixWorld(true); armR.attach(rf); hold.userData.rifle = rf;
 	}
-	if (opts.hold) { armR.rotation.x = -1.15; armL.rotation.x = -0.9; armL.rotation.y = 0.35; armR.userData.fore.rotation.x = -0.35; }
+	if (opts.hold === 'rifle') { /* 팔 각도는 위 IK로 정해졌다 */ }
+	else if (opts.hold) { armR.rotation.x = -1.15; armL.rotation.x = -0.9; armL.rotation.y = 0.35; armR.userData.fore.rotation.x = -0.35; }
 	else { armR.rotation.z = 0.07; armL.rotation.z = -0.07; armR.userData.fore.rotation.x = -0.12; armL.userData.fore.rotation.x = -0.12; }
 	if (opts.hold) for (const a of [armL, armR]) a.userData.hand.userData.setCurl(1.7); // 무기를 들면 주먹을 쥔다
 	root.userData = { legL, legR, armL, armR, torso, head, phase: 0, dead: 0, hold, holding: !!opts.hold, hands: [armL.userData.hand, armR.userData.hand] };
