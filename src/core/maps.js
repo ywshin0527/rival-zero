@@ -150,8 +150,8 @@ export function buildMap(id) {
 }
 
 // 로비: 남쪽 광장(스폰) + 북쪽 사격장. 퀵매치 맵 목록(MAP_IDS)에는 포함되지 않는다.
-const LOBBY_THEME = { sky: [0x05030c, 0x1a0b33, 0x3a1466], fog: 0x1a0c33, fogDensity: 0.009, sun: 0xb8a0ff, sunPos: [0, 26, 8],
-	sunPower: 1.7, hemi: [0x8a6cff, 0x1a1030, 1.5], accent: 0x40d0ff, floor: 'tile', wall: 'metal', crate: 'metal', env: 1.0 };
+const LOBBY_THEME = { sky: [0x05030c, 0x1a0b33, 0x3a1466], fog: 0x2a3050, fogDensity: 0.007, sun: 0xeaf2ff, sunPos: [0, 26, 8],
+	sunPower: 1.9, hemi: [0xdde8ff, 0x5a6a90, 1.0], accent: 0x40d0ff, floor: 'snow', floorTint: 0xf4f9ff, wall: 'metal', crate: 'metal', env: 1.0 }; // 바닥은 광장·사격장 홀 전부 눈
 // 로비 크기: 광장은 x ±20 구역, 사격장은 게이트를 지나 x ±40까지 넓어진다.
 const LOBBY_DIM = { hx: 40, hz: 48 };
 // 겨울 트리와 선물 더미: 트리는 통과할 수 없고(보이지 않는 충돌 상자), 선물 하나(gift)에 다가가 열면 스킨 케이스 1개(계정당 1회).
