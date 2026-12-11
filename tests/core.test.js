@@ -547,3 +547,17 @@ test('이어지는 여정: 단계마다 저장·진행률, 예전 챕터 저장 
 	const s1 = advanceJourney(s0, 0); assert.equal(journeyStep(s1), 1); assert.equal(journeyStep(advanceJourney(s1, 0)), 1); // 다시 본 단계는 그대로
 	const s2 = applyResult(s1, { won: true, rp: 0, coins: 0, kills: 1, deaths: 0, headshots: 0, journeyStep: 1 }); assert.equal(journeyStep(s2), 2);
 });
+
+test('KS STUDIO 코드: 스킨 케이스가 배낭에 들어오고 열 수 있다', async () => {
+	const N = await import('../src/core/progress.js');
+	const a = N.addSkinCase(N.defaultSave(), 0);
+	assert.equal(a.save.backpack.length, 1); assert.equal(a.save.backpack[0].type, 'case'); assert.ok(SKINS[a.item.skin].box);
+	const b = N.addSkinCase(a.save, 0.99); assert.equal(b.save.backpack.length, 2); assert.notEqual(b.save.backpack[0].id, b.save.backpack[1].id);
+	const o = N.openBackpackCase(b.save, 0, 0); assert.ok(o && o.save.weaponSkins[o.weaponId] === a.item.skin);
+	const { redeemKsCode } = await import('../src/net/ks.js');
+	assert.equal((await redeemKsCode('abc', 'SHOTTER')).ok, false);
+	const fake = async (url, o) => ({ ok: true, status: 200, json: async () => ({ ok: true, item: 'skincase', body: JSON.parse(o.body) }) });
+	const r = await redeemKsCode(' ks-0123456789 ', 'SHOTTER', fake); assert.equal(r.item, 'skincase'); assert.deepEqual(r.body, { code: 'KS-0123456789', game: 'SHOTTER' });
+	const bad = async () => ({ ok: false, status: 409, json: async () => ({ ok: false, error: '이미 쓴 코드예요' }) });
+	assert.equal((await redeemKsCode('KS-0123456789', 'SHOTTER', bad)).error, '이미 쓴 코드예요');
+});

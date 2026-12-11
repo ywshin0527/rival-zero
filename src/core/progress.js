@@ -122,6 +122,13 @@ export function openSecretCase(save) {
 	return { save: s, item: s.backpack.at(-1) };
 }
 
+// KS STUDIO 별 상점에서 산 스킨 케이스: 배낭에 겨울 스킨 케이스 하나가 들어온다(스킨은 상자 확률대로).
+export function addSkinCase(save, rand = Math.random()) {
+	const s = JSON.parse(JSON.stringify(save)), skin = rollBoxSkin([], rand).id;
+	s.backpack = [...(s.backpack ?? []), { id: `case-ks-${Date.now().toString(36)}${Math.floor(rand * 1e4)}`, type: 'case', skin }];
+	return { save: s, item: s.backpack.at(-1) };
+}
+
 // 배낭의 스킨 케이스 열기: 무기 하나가 랜덤으로 뽑히고 그 무기에 케이스의 스킨이 입혀진다(이미 입혀진 무기는 제외, 다 모았으면 티켓).
 export function openBackpackCase(save, index, rand = Math.random()) {
 	const it = save.backpack?.[index]; if (!it || it.type !== 'case') return null;
