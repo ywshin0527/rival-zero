@@ -74,7 +74,7 @@ export function caveSite() {
 }
 
 // ── 게임 연동: 플레이 영역(투명 벽), 길 위 위치 지정, 숲·돌·풀 배치 ──────────────────────────
-MOUNTAIN.wallT = 0.64;      // 이 지점(동굴 입구 바로 뒤)부터는 투명 벽 — 이야기가 아직 이어지지 않아 더 오르지 못한다
+MOUNTAIN.wallT = 1;         // 정상까지 열려 있다(투명 벽은 산길 좌우 폭 zoneWidth만)
 MOUNTAIN.zoneWidth = 11;    // 산길 중심에서 좌우로 이만큼까지만 갈 수 있다(투명 벽)
 
 // 걸어 다닐 수 있는 영역: 산길 중심 ±zoneWidth, 입구~wallT 구간. (충돌 모듈이 boxes.zone 으로 쓴다)
