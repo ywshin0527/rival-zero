@@ -7,7 +7,8 @@ import { visiblePatches } from '../core/patchnotes.js';
 import { rankFor, rankedBotDifficulty, isPlacing, rankLabel, placementLeft } from '../core/rules.js';
 import { SNOW, SNOW_MAPS, snowOpen, winterOpenAt, boxSkins } from '../core/snow.js';
 import { countdownParts, countdownText } from '../core/events.js';
-import { buySkin, openSkinBox, openBackpackCase, buyWeapon, equipSkin, equipWeapon, isUnlocked, dailyStatus } from '../core/progress.js';
+import { redeemKsCode } from '../net/ks.js';
+import { buySkin, openSkinBox, openBackpackCase, addSkinCase, buyWeapon, equipSkin, equipWeapon, isUnlocked, dailyStatus } from '../core/progress.js';
 import { SIGHT_SHAPES, SIGHT_COLORS, SIGHT_FRAMES, DEFAULT_SIGHT, sanitizeSight, CROSS_COLORS, DEFAULT_CROSS, sanitizeCross } from '../core/sights.js';
 import * as sfx from '../engine/audio.js';
 import { applySight, applyCrosshair } from './sight.js';
@@ -263,6 +264,19 @@ export function createUi(api) {
 			$('br-d').textContent = r.dup ? `모든 무기에 이미 입혀서 티켓 ${SNOW.secretCaseTickets}장으로 바꿔 드렸어요` : `${w.label}을(를) 들면 ${k.name} 스킨이 보여요`; renderPack();
 		}, 1800);
 	}
+	// KS STUDIO 별 상점 코드: 스킨 케이스를 배낭으로
+	let rdBusy = false;
+	$('rd-go').onclick = async () => {
+		if (rdBusy) return; rdBusy = true; $('rd-go').disabled = true; $('rd-msg').textContent = '확인 중…';
+		const r = await redeemKsCode($('rd-code').value, 'SHOTTER');
+		rdBusy = false; $('rd-go').disabled = false;
+		if (!r.ok) { sfx.play('empty'); $('rd-msg').textContent = '❌ ' + r.error; return; }
+		if (r.item !== 'skincase') { $('rd-msg').textContent = '❌ 이 게임에서 쓰는 코드가 아니에요'; return; }
+		const a = addSkinCase(api.save()); api.setSave(a.save); $('rd-code').value = ''; $('rd-msg').textContent = '';
+		renderPack(); sfx.play('go'); const k = SKINS[a.item.skin];
+		$('br-img').src = imgSkin(a.item.skin); $('br-n').textContent = `${k.name} 스킨 케이스`; $('br-r').textContent = '🎒 배낭에 넣었어요'; $('boxrev').dataset.r = k.rarity;
+		$('br-d').textContent = '아래 케이스를 눌러 열면 무기가 하나 랜덤으로 뽑혀요'; $('boxrev').classList.remove('hidden');
+	};
 	// 히든 선물 발견: 배낭에 케이스가 들어온다
 	function secretReveal(r) {
 		sfx.play('go'); const k = SKINS[r.item.skin];

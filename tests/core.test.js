@@ -559,3 +559,17 @@ test('산 정상 연구소: 정상까지 열려 있고 건물이 길을 막으�
 	const wp = mountainMapData().waypoints; assert.ok(wp.length && wp.every(w => nearestOK(w))); function nearestOK(w) { return inPlayZone(w.x, w.z); }
 	assert.ok(MOUNTAIN.botT < MOUNTAIN.wallT); // 봇 순찰 한계는 걸을 수 있는 한계보다 낮다
 });
+
+test('KS STUDIO 코드: 스킨 케이스가 배낭에 들어오고 열 수 있다', async () => {
+	const N = await import('../src/core/progress.js');
+	const a = N.addSkinCase(N.defaultSave(), 0);
+	assert.equal(a.save.backpack.length, 1); assert.equal(a.save.backpack[0].type, 'case'); assert.ok(SKINS[a.item.skin].box);
+	const b = N.addSkinCase(a.save, 0.99); assert.equal(b.save.backpack.length, 2); assert.notEqual(b.save.backpack[0].id, b.save.backpack[1].id);
+	const o = N.openBackpackCase(b.save, 0, 0); assert.ok(o && o.save.weaponSkins[o.weaponId] === a.item.skin);
+	const { redeemKsCode } = await import('../src/net/ks.js');
+	assert.equal((await redeemKsCode('abc', 'SHOTTER')).ok, false);
+	const fake = async (url, o) => ({ ok: true, status: 200, json: async () => ({ ok: true, item: 'skincase', body: JSON.parse(o.body) }) });
+	const r = await redeemKsCode(' ks-0123456789 ', 'SHOTTER', fake); assert.equal(r.item, 'skincase'); assert.deepEqual(r.body, { code: 'KS-0123456789', game: 'SHOTTER' });
+	const bad = async () => ({ ok: false, status: 409, json: async () => ({ ok: false, error: '이미 쓴 코드예요' }) });
+	assert.equal((await redeemKsCode('KS-0123456789', 'SHOTTER', bad)).error, '이미 쓴 코드예요');
+});
