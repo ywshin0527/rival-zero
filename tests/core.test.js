@@ -544,7 +544,7 @@ test('이어지는 여정: 단계마다 저장·진행률, 예전 챕터 저장 
 	assert.ok(CHAPTERS[3].intro.some(l => l.act === '친구:bleed'));
 	{ const ids = JOURNEY.map(j => j.id); assert.deepEqual(ids.slice(-6), ['recall', 'climb3', 'lab', 'final1', 'final2', 'home']); // 회상 → 정상 → 연구소 → 마지막 전투 → 집
 		const f1 = CHAPTERS[JOURNEY.find(j => j.id === 'final1').ch].fight, f2 = CHAPTERS[JOURNEY.find(j => j.id === 'final2').ch].fight;
-		assert.equal(f1.foe.hp, 5000); assert.equal(f1.playerHp, 500); assert.ok(f1.foe.volley.count >= 3 && f1.bleed > 0); assert.equal(f2.playerHp, 500); assert.ok(!f2.equip && !f2.only); // 2차전은 내 무기로
+		assert.equal(f1.foe.hp, 3000); assert.equal(f1.playerHp, 500); assert.ok(f1.foe.volley.count >= 3 && f1.bleed > 0); assert.equal(f2.playerHp, 500); assert.ok(!f2.equip && !f2.only); // 2차전은 내 무기로
 		assert.ok(JOURNEY.find(j => j.id === 'climb3').alone); } // 친구는 죽어서 정상은 혼자 오른다
 	const s0 = defaultSave(); assert.equal(journeyStep(s0), 0);
 	assert.equal(journeyStep({ ...s0, story: 2 }), journeyFromChapter(2)); assert.equal(JOURNEY[journeyFromChapter(2)].id, 'climb2');

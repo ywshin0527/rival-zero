@@ -157,7 +157,7 @@ export const CHAPTERS = [
 			{ who: '나', text: "(체력은 500… 출혈은 멈추지 않아. 미사일이 떨어질 자리를 봐!)" },
 		],
 		fight: { mapId: 'lab', equip: 'vx7', toWin: 1, botToWin: 1, label: '로봇', versus: '마지막 전투', dash: true, playerSpawn: 'south', playerHp: 500, roundTime: 300, bleed: 1, rule: '체력 500, 출혈 중! 붉은 원은 미사일이 떨어질 자리 — Q로 피하세요',
-			foe: { name: '로봇', cast: 'robot', weapon: 'vx7', difficulty: 5, hp: 5000, scale: 1.35, color: 0x8a929c,
+			foe: { name: '로봇', cast: 'robot', weapon: 'vx7', difficulty: 5, hp: 3000, scale: 1.35, color: 0x8a929c,
 				volley: { every: 9, count: 3, radius: 3.2, spread: 12, fall: 2.3, dmg: 50 } } },
 		outro: [
 			{ who: '로봇', text: "흐앗! 너도 로봇이 되어라!!", act: '로봇:shoot' },
@@ -174,7 +174,7 @@ export const CHAPTERS = [
 			{ who: '나', text: "내 무기로… 널 쓰러뜨리겠어!" },
 		],
 		fight: { mapId: 'lab', toWin: 1, botToWin: 1, label: '로봇', versus: '마지막 전투', dash: true, playerSpawn: 'south', playerHp: 500, roundTime: 240, rule: '장착한 내 무기로 싸운다 — 체력 500, 붉은 원 조심!',
-			foe: { name: '로봇', cast: 'robot', weapon: 'vx7', difficulty: 6, hp: 2500, scale: 1.35, color: 0x8a929c,
+			foe: { name: '로봇', cast: 'robot', weapon: 'vx7', difficulty: 6, hp: 2000, scale: 1.35, color: 0x8a929c,
 				volley: { every: 8, count: 4, radius: 3.2, spread: 12, fall: 2.0, dmg: 50 } } },
 		outro: [
 			{ who: '나', text: "…이겼다. 이겼어… 아빠." },
