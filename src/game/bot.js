@@ -120,11 +120,11 @@ export class Bot {
 						this.yaw = Math.atan2(-(this.punchAt.x - this.pos.x), -(this.punchAt.z - this.pos.z));
 					}
 					if (this.windupT > 0) return null;
-					this.fireCd = this.weapon.interval;
+					this.fireCd = pc.cd ?? this.weapon.interval;
 					return { melee: true, punch: true, at: { ...this.punchAt }, r: pc.radius, fly: pc.fly, dmg: Math.round(this.weapon.damage * this.p.dmgMult), weapon: this.weapon };
 				}
 				if (this.windupT > 0) return null; // 땅 찍기: 두 팔을 치켜들었다가 쾅 → 고드름 자리(내 발밑 + 주변) 표시
-				this.fireCd = this.weapon.interval;
+				this.fireCd = sl.cd ?? this.weapon.interval;
 				const spots = [{ x: target.pos.x, z: target.pos.z }];
 				for (let i = 1, n = 0; i < sl.icicles && n < 60; n++) {
 					const a = Math.random() * Math.PI * 2, r = sl.radius * 1.4 + Math.random() * sl.spread, x = target.pos.x + Math.cos(a) * r, z = target.pos.z + Math.sin(a) * r;
