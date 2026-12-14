@@ -87,7 +87,7 @@ export const CHAPTERS = [
 			{ who: '나', text: "도, 도망… 아니, 싸워야 해! 총을 들어! Q를 눌러 대시로 피할 수 있어!", act: '나:back' },
 		],
 		fight: { mapId: 'cave', equip: 'vx7', toWin: 1, botToWin: 2, label: '괴물', counter: true, versus: '중간보스', ally: true, dash: true, playerSpawn: 'south', rule: '붉은 원에 주먹·고드름이 떨어져요! Q(모바일 DASH)로 피하세요', infiniteAmmo: true,
-			foe: { name: '괴물', cast: 'monster', weapon: 'smash', difficulty: 4, hp: 4000, scale: 5.5, color: 0x5a4a48, moveMult: 0.8, post: { x: 0, z: -10 },
+			foe: { name: '괴물', cast: 'monster', weapon: 'smash', difficulty: 4, hp: 3500, scale: 5.5, color: 0x5a4a48, moveMult: 0.8, post: { x: 0, z: -10 },
 				// 느린 펀치: windup초 동안 주먹을 젖히며 조준점(붉은 원)이 나를 follow m/s로 따라오다가 마지막 lock초에 고정 → 대시로 빠져나가야 한다
 				// 주먹: 붉은 원으로 주먹이 날아온다(fly초). 땅 찍기(slam): 쾅 찍으면 천장에서 고드름(icicles)이 붉은 원 자리로 떨어진다(fall초 뒤)
 				punch: { windup: 1.3, lock: 0.3, follow: 12, radius: 4.8, reach: 24, fly: 0.3, trigger: 30, cd: 1.6 },
