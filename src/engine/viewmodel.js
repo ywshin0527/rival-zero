@@ -65,6 +65,36 @@ function sanitize(geo) {
 	for (let i = 0; i < p.count; i++) if (!Number.isFinite(p.getX(i) + p.getY(i) + p.getZ(i))) p.setXYZ(i, 0, 0, 0);
 }
 
+// ---- 1인칭 손: 무기를 쥔 손(맨손 손가락 + 장갑 손등) + 소매. 무기 모델 크기(Box3)에 맞춰 그립·받침 위치를 정한다 ----
+const HAND_MATS = { skin: new THREE.MeshStandardMaterial({ color: 0xd4a47e, roughness: 0.55 }), glove: new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.75 }), sleeve: new THREE.MeshStandardMaterial({ color: 0x2c323a, roughness: 0.9 }), cuff: new THREE.MeshStandardMaterial({ color: 0x4a525c, roughness: 0.5, metalness: 0.4 }) };
+function makeHand(kind, side) { // kind: 'grip'(손잡이를 감싸 쥠) | 'cup'(총열·손잡이 아래에서 받침) | 'hold'(자루·공을 쥠); side: +1 오른손 / −1 왼손
+	const M = HAND_MATS, h = new THREE.Group(), B = (w, hh, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), m); o.position.set(x, y, z); h.add(o); return o; };
+	const C = (r, l, m, x, y, z, rx = 0, rz = 0) => { const o = new THREE.Mesh(new THREE.CapsuleGeometry(r, l, 3, 6), m); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); h.add(o); return o; };
+	if (kind === 'cup') { // 아래에서 받친다: 손바닥은 아래, 엄지는 바깥쪽(보이는 쪽) 옆면을 따라 앞으로
+		B(0.078, 0.036, 0.095, M.glove, 0, -0.026, 0.0); B(0.07, 0.022, 0.08, M.skin, 0, -0.01, -0.012);
+		C(0.0135, 0.06, M.skin, -0.034, 0.002, -0.03, Math.PI / 2, 0); for (let i = 0; i < 4; i++) C(0.0105, 0.05, M.skin, -0.03, -0.034, -0.05 + i * 0.021, 0, Math.PI / 2); // 엄지는 보이는 왼쪽 옆면, 손가락은 아래에서 감싼다
+	} else { // 쥔 주먹: 손등(장갑) + 앞면을 감싼 네 손가락(끝마디가 보이는 쪽 옆면까지) + 엄지
+		B(0.066, 0.092, 0.06, M.glove, 0, 0, 0.012); B(0.07, 0.012, 0.066, M.cuff, 0, 0.05, 0.012);
+		for (let i = 0; i < 4; i++) { const y = 0.034 - i * 0.023; B(0.074, 0.02, 0.022, M.skin, 0, y, -0.026); B(0.02, 0.019, 0.05, M.skin, -side * 0.04, y, 0.0); } // 손가락 마디 + 끝마디
+		C(0.0125, 0.045, M.skin, side * 0.04, 0.04, -0.02, 0.6, 0);
+	}
+	// 소매: 손목에서 카메라 쪽(뒤·아래)으로 길게 — 총을 쥔 팔이 화면 구석에서 올라온다
+	const arm = new THREE.Group(); h.add(arm); const sl = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.038, 0.34, 12), M.sleeve); sl.position.y = 0.17; sl.rotation.x = 0; arm.add(sl);
+	const wr = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.04, 12), M.cuff); wr.position.y = 0.02; arm.add(wr);
+	arm.position.set(0, 0.0, 0.05); arm.rotation.set(Math.PI / 2 + 1.0, 0, side * -0.3); // +y축이 뒤(+z)·아래로 기운다
+	return h;
+}
+function addHands(g, box, weapon) {
+	const len = box.max.z - box.min.z, hgt = box.max.y - box.min.y, cx = (box.min.x + box.max.x) / 2, t = weapon.type, cat = weapon.category;
+	const put = (hand, x, y, z) => { hand.position.set(x, y, z); g.add(hand); };
+	const R = (z, y, kind = 'grip') => put(makeHand(kind, 1), cx, y, z), L = (z, y, kind = 'cup') => put(makeHand(kind, -1), cx, y, z);
+	if (cat === 'melee' || t === 'throwing') { R(box.max.z - len * 0.16, (box.min.y + box.max.y) / 2, 'hold'); if (len > 0.7 * (weapon.viewLen ?? 1) && t !== 'throwing' && weapon.id !== 'knife') L(box.max.z - len * 0.34, (box.min.y + box.max.y) / 2, 'hold'); return; }
+	if (cat === 'utility' || t === 'snowball') { R((box.min.z + box.max.z) / 2 + 0.02, (box.min.y + box.max.y) / 2 - 0.03, 'hold'); return; }
+	if (t === 'pistol' || t === 'taser') { R(box.max.z - len * 0.27, box.min.y + hgt * 0.22); L(box.max.z - len * 0.24, box.min.y - 0.01); return; }
+	if (t === 'bow') { L((box.min.z + box.max.z) / 2, (box.min.y + box.max.y) / 2 - 0.02, 'hold'); return; }
+	R(box.max.z - len * 0.27, box.min.y + hgt * 0.3); L(box.min.z + len * 0.4, box.min.y + hgt * 0.42);
+}
+
 function buildModel(weapon, skin) {
 	const src = cache.get(weapon.model);
 	if (!src) return null;
@@ -82,7 +112,9 @@ function buildModel(weapon, skin) {
 	});
 	if (shaped) dressModel(model, skin.shape);
 	model.scale.setScalar(sc); g.add(model);
+	g.updateMatrixWorld(true); addHands(g, new THREE.Box3().setFromObject(model), weapon); // 손: 무기 모델 크기에 맞춰 쥐는 자리를 정한다
 	g.position.set(...weapon.pose.pos); g.rotation.set(...weapon.pose.rot); // 무기별 쥐는 자세
+	if (weapon.type === 'pistol' || weapon.type === 'taser') { g.position.y += 0.075; g.position.z -= 0.04; } // 권총은 두 손이 화면에 보이도록 조금 올려 든다
 	const muzzle = new THREE.Vector3(...m.muzzle).multiplyScalar(sc);
 	const flash = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.28), new THREE.MeshBasicMaterial({ color: new THREE.Color(weapon.tracer).lerp(new THREE.Color(0xffffff), 0.5), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
 	flash.position.copy(muzzle); g.add(flash);
