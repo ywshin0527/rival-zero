@@ -1,4 +1,4 @@
-// 메인 스토리: 아빠를 찾는 이야기. 챕터 7개 중 1~2가 열려 있고 나머지는 준비 중. (순수 데이터 + 컷신 샷 계획)
+// 메인 스토리: 아빠를 찾는 이야기. 챕터 1~7(전투 없는 회상·연구소·집 컷신 포함)이 모두 열려 있다. (순수 데이터 + 컷신 샷 계획)
 // 챕터 하나 = 도입 컷신 → (선택지) → 전투 → 마무리 컷신. 전투에서 지면 컷신 없이 이길 때까지 다시 한다.
 
 export const CAST = {
@@ -6,6 +6,9 @@ export const CAST = {
 	친구: { id: 'friend', tag: '단짝 친구' },
 	보안요원: { id: 'guard', tag: '산 입구 보안요원' },
 	괴물: { id: 'monster', tag: '동굴의 중간보스', scale: 5.5 },
+	아빠: { id: 'dad', tag: '행방불명된 아빠' },
+	엄마: { id: 'mom', tag: '엄마' },
+	로봇: { id: 'robot', tag: '연구소의 주인', scale: 1.35 },
 };
 export const NARRATOR_NAMES = ['SYSTEM', '내레이션'];
 
@@ -116,6 +119,78 @@ export const CHAPTERS = [
 			{ who: '나', text: "아… 아아… 내가… 내가 무슨 짓을…" },
 			{ who: '내레이션', text: "아빠도, 하나뿐인 친구도. 나는 모든 것을 잃었다. 깊은 절망감이 나를 덮쳤다." },
 		] },
+	// 챕터 5: 과거 회상(전투 없음). 친구와 함께 군인을 꿈꾸던 때.
+	{ id: 'c5', title: '지켜보던 날들', sub: '과거 회상', color: 0xffc27a,
+		scene: { mapId: 'foundry', mood: 'dusk', cast: ['친구'] },
+		intro: [
+			{ who: '내레이션', text: "…그날들이 떠올랐다. 우리가 함께였던 시절." },
+			{ who: '나', text: "나는 너와 같이 군인이 되고 싶었어. 언젠가 총을 쥐고, 놈들을… 아빠와 같이 쓰러뜨리고 싶었어." },
+			{ who: '친구', text: "좋아! 그럼 우리, 같이 훈련하자!" },
+			{ who: '내레이션', text: "하지만 나는 보았다. 친구의 팔을. 그 팔이 로봇 팔이라는 것을 나는 이미 알고 있었다." },
+			{ who: '나', text: "(그래도 상관없었어. 넌 내 가장 소중한 친구였으니까.)" },
+			{ who: '내레이션', text: "우리는 매일 훈련하고, 놀고, 수업을 듣고, 밤에는 게임을 했다." },
+			{ who: '친구', text: "내일도 같이 하는 거다? 약속!" },
+			{ who: '나', text: "…응, 약속." },
+		] },
+	// 챕터 6: 산 위 연구소(전투 없는 컷신). 로봇 팔들, 실험 당하는 아빠, 총격, 출혈, 로봇 사나이.
+	{ id: 'c6', title: '산 위의 연구소', sub: '세상은 평등해', color: 0xc050ff,
+		scene: { mapId: 'lab', mood: 'night', cast: ['아빠', '로봇'], hold: { 나: 'rifle' } },
+		intro: [
+			{ who: '내레이션', text: "산 위를 올라가던 나는 거대한 연구소를 발견했다. 나는 조심스럽게 안으로 들어갔다." },
+			{ who: '내레이션', text: "유리 진열장 안에는 내가 아는 것들이 줄지어 있었다. 로봇 팔! 친구의 팔과 똑같은 팔들이었다." },
+			{ who: '나', text: "이게 다… 뭐야? 설마 친구의 팔도 여기서…" },
+			{ who: '내레이션', text: "그때, 낯익은 얼굴이 눈에 들어왔다. 아빠였다. 아빠는 실험대 위에서 실험을 당하고 있었다." },
+			{ who: '나', text: "아빠! 아빠!! 제가 왔어요!" },
+			{ who: '내레이션', text: "탕! 어디선가 총알이 날아왔다. 나는 피하지 못하고 맞고 말았다.", act: '나:bleed' },
+			{ who: '내레이션', text: "팔이 출혈 상태였다. 이대로면 얼마 버티지 못한다. 1분 안에 이 일을 끝내야 한다." },
+			{ who: '내레이션', text: "그때 온몸이 로봇으로 된 사내가 어둠 속에서 걸어 나왔다." },
+			{ who: '로봇', text: "세상은 평등해. 모두가 똑같이 되어야 해." },
+			{ who: '로봇', text: "너도 로봇 팔이 되자!" },
+			{ who: '나', text: "…웃기지 마. 아빠를 돌려줘!" },
+		] },
+	// 챕터 7: 마지막 전투 (1) 로봇 보스 체력 5000 / 내 체력 500. 몸의 미사일이 떨어진다.
+	{ id: 'c7', title: '마지막 전투', sub: '로봇이 된 세상', color: 0xff4a4a,
+		scene: { mapId: 'lab', mood: 'night', cast: ['로봇', '아빠'], hold: { 나: 'rifle' } },
+		intro: [
+			{ who: '내레이션', text: "로봇 사내는 자신의 몸에 장착된 미사일들을 열었다." },
+			{ who: '로봇', text: "저항해 봐라. 어차피 모두 같은 쇳덩이가 된다!" },
+			{ who: '나', text: "(체력은 500… 출혈은 멈추지 않아. 미사일이 떨어질 자리를 봐!)" },
+		],
+		fight: { mapId: 'lab', equip: 'vx7', toWin: 1, botToWin: 1, label: '로봇', versus: '마지막 전투', dash: true, playerSpawn: 'south', playerHp: 500, roundTime: 240, bleed: 2, rule: '체력 500, 출혈 중! 붉은 원은 미사일이 떨어질 자리 — Q로 피하세요',
+			foe: { name: '로봇', cast: 'robot', weapon: 'vx7', difficulty: 5, hp: 5000, scale: 1.35, color: 0x8a929c,
+				volley: { every: 6.5, count: 5, radius: 3.2, spread: 12, fall: 1.7, dmg: 70 } } },
+		outro: [
+			{ who: '로봇', text: "흐앗! 너도 로봇이 되어라!!", act: '로봇:shoot' },
+			{ who: '내레이션', text: "쾅! 누군가 튀어나와 내 앞을 막아섰다. 아빠였다." },
+			{ who: '아빠', text: "…내 아들은… 건드리지… 마라…", act: '아빠:bleed' },
+			{ who: '내레이션', text: "아빠는 내 눈앞에서 쓰러졌다.", act: '아빠:fall' },
+			{ who: '나', text: "아…아아아… 아빠아아!!" },
+			{ who: '내레이션', text: "나는 이성을 잃고 그에게 돌진했다. 자신의 무기로 싸우자. 끝을 내야 한다." },
+		] },
+	// 챕터 7-2: 마지막 전투 (2) 분노. 내 무기(장착한 무기)로 싸운다.
+	{ id: 'c7b', title: '마지막 전투', sub: '분노', color: 0xff2a2a,
+		scene: { mapId: 'lab', mood: 'night', cast: ['로봇'], hold: { 나: 'rifle' } },
+		intro: [
+			{ who: '나', text: "내 무기로… 널 쓰러뜨리겠어!" },
+		],
+		fight: { mapId: 'lab', toWin: 1, botToWin: 1, label: '로봇', versus: '마지막 전투', dash: true, playerSpawn: 'south', playerHp: 500, roundTime: 240, rule: '장착한 내 무기로 싸운다 — 체력 500, 붉은 원 조심!',
+			foe: { name: '로봇', cast: 'robot', weapon: 'vx7', difficulty: 6, hp: 3000, scale: 1.35, color: 0x8a929c,
+				volley: { every: 5, count: 6, radius: 3.2, spread: 12, fall: 1.5, dmg: 70 } } },
+		outro: [
+			{ who: '나', text: "…이겼다. 이겼어… 아빠." },
+			{ who: '내레이션', text: "로봇은 쇳소리를 내며 무너졌다. 그리고 나도, 툭— 쓰러졌다." },
+		] },
+	// 챕터 7-3: 집(전투 없음). 깨어나 보니 집, 엄마가 곁에 있다.
+	{ id: 'c7c', title: '집으로', sub: '더 강해지기로', color: 0xffd9a0,
+		scene: { mapId: 'foundry', mood: 'dawn', cast: ['엄마'] },
+		intro: [
+			{ who: '내레이션', text: "정신을 차려 보니 집이었다. 낯익은 천장, 낯익은 냄새. 곁에는 엄마가 있었다." },
+			{ who: '엄마', text: "…깼구나. 얼마나 걱정했는데." },
+			{ who: '나', text: "엄마… 아빠는… 친구는…" },
+			{ who: '엄마', text: "…그만 말해도 돼. 지금은 쉬렴." },
+			{ who: '내레이션', text: "나는 천장을 올려다보며 다짐했다." },
+			{ who: '나', text: "나는 알았다. 더 강해지기로. 다시는 아무도 잃지 않도록." },
+		] },
 ];
 // ---- 이어지는 여정(챕터 선택 대신): 단계를 차례로 진행하고, 단계를 마칠 때마다 자동 저장 + 진행률(%) ----
 // kind: cine(컷신) / fight(전투, pre 컷신 → 전투 → 이기면 outro) / explore(맵을 직접 걸어서 목표 지점까지)
@@ -129,8 +204,14 @@ export const JOURNEY = [
 	{ id: 'climb2', kind: 'explore', mapId: 'mountain', from: { t: 0.062, off: 0 }, to: { cave: true }, title: '산길을 올라 동굴로', goal: '산길을 올라 동굴을 찾으세요', w: 12 },
 	{ id: 'cave', kind: 'fight', ch: 2, pre: ['intro'], title: '동굴의 괴물', w: 12 },
 	{ id: 'loss', kind: 'cine', ch: 3, lines: 'intro', title: '다 잃은 나', w: 6 },
+	{ id: 'recall', kind: 'cine', ch: 4, lines: 'intro', title: '과거 회상', w: 5 },
+	{ id: 'climb3', kind: 'explore', mapId: 'mountain', from: { t: 0.62, off: 0 }, alone: true, to: { t: 0.95, off: 0 }, title: '산 정상으로', goal: '산 위의 연구소를 찾으세요', w: 8 },
+	{ id: 'lab', kind: 'cine', ch: 5, lines: 'intro', title: '산 위의 연구소', w: 6 },
+	{ id: 'final1', kind: 'fight', ch: 6, pre: ['intro'], title: '마지막 전투 — 로봇', w: 14 },
+	{ id: 'final2', kind: 'fight', ch: 7, pre: ['intro'], title: '마지막 전투 — 분노', w: 10 },
+	{ id: 'home', kind: 'cine', ch: 8, lines: 'intro', title: '집으로', w: 4 },
 ];
-export const JOURNEY_PLANNED = 40; // 아직 만들지 않은 뒷이야기의 몫(진행률 계산용)
+export const JOURNEY_PLANNED = 0; // 아직 만들지 않은 뒷이야기의 몫(진행률 계산용)
 // 진행률: 마친 단계 가중치 / (전체 + 준비 중) → 0~100 정수
 export function journeyPercent(done) {
 	const all = JOURNEY.reduce((a, s) => a + s.w, 0) + JOURNEY_PLANNED, got = JOURNEY.slice(0, Math.max(0, Math.min(done, JOURNEY.length))).reduce((a, s) => a + s.w, 0);
@@ -140,7 +221,7 @@ export function journeyPercent(done) {
 export function journeyFromChapter(story = 0) { return [0, 2, 5, 7, 8][Math.max(0, Math.min(4, story))]; }
 
 // 아직 열리지 않은 챕터 (제목은 이야기가 정해지면 채운다)
-export const COMING_CHAPTERS = 3;
+export const COMING_CHAPTERS = 0;
 export const TOTAL_CHAPTERS = CHAPTERS.length + COMING_CHAPTERS;
 
 // ---- 컷신 연출 (순수 함수: 테스트 대상) ----

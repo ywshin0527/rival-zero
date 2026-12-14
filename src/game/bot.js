@@ -96,6 +96,18 @@ export class Bot {
 
 		// 사격
 		this.fireCd -= dt; this.burstPause -= dt;
+		if (!this.weapon.melee && this.cfg.volley && canAct && sees) { // 마지막 보스: 총을 쏘다가 몸에 달린 미사일을 일제히 발사(떨어질 자리에 붉은 원)
+			const v = this.cfg.volley; this.volleyT = (this.volleyT ?? v.every) - dt;
+			if (this.volleyT <= 0) {
+				this.volleyT = v.every; const spots = [{ x: target.pos.x, z: target.pos.z }];
+				for (let i = 1, n = 0; i < v.count && n < 60; n++) {
+					const a = Math.random() * Math.PI * 2, r = v.radius * 1.4 + Math.random() * v.spread, x = target.pos.x + Math.cos(a) * r, z = target.pos.z + Math.sin(a) * r;
+					if (Math.abs(x) > map.hx - 1 || Math.abs(z) > map.hz - 1 || spots.some(q => Math.hypot(q.x - x, q.z - z) < v.radius * 1.5)) continue;
+					spots.push({ x, z }); i++;
+				}
+				return { melee: true, slam: true, missile: true, icicles: spots, r: v.radius, fall: v.fall, dmg: Math.round(v.dmg * this.p.dmgMult), weapon: this.weapon };
+			}
+		}
 		if (this.weapon.melee && this.cfg.punch) { // 괴물 중간보스: 주먹 날리기와 땅 찍기(고드름)를 번갈아 쓴다
 			const pc = this.cfg.punch, sl = this.cfg.slam, d = Math.hypot(target.pos.x - this.pos.x, target.pos.z - this.pos.z);
 			const toward = () => { const k = Math.min(d, pc.reach) / (d || 1); return { x: this.pos.x + (target.pos.x - this.pos.x) * k, z: this.pos.z + (target.pos.z - this.pos.z) * k }; };
@@ -120,7 +132,7 @@ export class Bot {
 					if (spots.some(q => Math.hypot(q.x - x, q.z - z) < sl.radius * 1.5)) continue;
 					spots.push({ x, z }); i++;
 				}
-				return { melee: true, slam: true, icicles: spots, r: sl.radius, fall: sl.fall, dmg: Math.round(sl.dmg * this.p.dmgMult), weapon: this.weapon };
+				return { melee: true, slam: true, missile: !!sl.missile, icicles: spots, r: sl.radius, fall: sl.fall, dmg: Math.round(sl.dmg * this.p.dmgMult), weapon: this.weapon };
 			}
 			if (!canAct || !sees || this.fireCd > 0 || d > pc.trigger) return null;
 			this.atk = sl && (this.atkN = (this.atkN ?? 0) + 1) % 2 === 0 ? 'slam' : 'punch';

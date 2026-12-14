@@ -75,6 +75,8 @@ export function caveSite() {
 
 // ── 게임 연동: 플레이 영역(투명 벽), 길 위 위치 지정, 숲·돌·풀 배치 ──────────────────────────
 MOUNTAIN.wallT = 1;         // 정상까지 열려 있다(투명 벽은 산길 좌우 폭 zoneWidth만)
+MOUNTAIN.botT = 0.64;       // 봇이 돌아다니는 산길 한계(그 위는 이야기용 — 플레이어만 오른다)
+MOUNTAIN.lab = { hx: 7, hz: 4.5, h: 6 };   // 정상의 연구소 건물(중심 0,0)
 MOUNTAIN.zoneWidth = 11;    // 산길 중심에서 좌우로 이만큼까지만 갈 수 있다(투명 벽)
 
 // 걸어 다닐 수 있는 영역: 산길 중심 ±zoneWidth, 입구~wallT 구간. (충돌 모듈이 boxes.zone 으로 쓴다)
@@ -139,10 +141,13 @@ export function bridgeBoxes() {
 	return out;
 }
 
+// 연구소 충돌 상자
+export function labBox() { const L = MOUNTAIN.lab; return { cx: 0, cz: 0, w: L.hx * 2, h: L.h, d: L.hz * 2, y: MOUNTAIN.peak }; }
+
 export function mountainMapData() {
 	const spawns = [], pts = [0.014, 0.02, 0.026, 0.008, 0.016, 0.024].map(t => trailSpot(t, 0));
 	// 플레이어(남쪽 3번) 는 입구 쪽에서 산길 위쪽(정상 방향)을 보고 시작. 나머지는 같은 구간의 예비 스폰.
 	for (const s of pts) spawns.push({ x: s.x, z: s.z, yaw: s.yaw });
-	const waypoints = []; for (let t = 0.02; t <= MOUNTAIN.wallT; t += 0.008) { const s = trailSpot(t, 0); waypoints.push({ x: s.x, z: s.z }); }
-	return { spawns, waypoints, trunks: scatter().trunks, bridge: bridgeBoxes() };
+	const waypoints = []; for (let t = 0.02; t <= MOUNTAIN.botT; t += 0.008) { const s = trailSpot(t, 0); waypoints.push({ x: s.x, z: s.z }); }
+	return { spawns, waypoints, trunks: [...scatter().trunks, labBox()], bridge: bridgeBoxes() };
 }

@@ -108,6 +108,38 @@ function addCave(group) {
 	const top = new THREE.PointLight(0x9ab0e0, 120, 60, 1.4); top.position.set(0, roof - 3, 0); group.add(top); // 천장 틈으로 드는 희미한 빛
 }
 
+// 연구소(녹슨 주조 공장): 천장 크레인 + 매달린 도가니, 철제 통로 난간, 벽 배관, 불 켜진 창, 주황 램프
+export function addLab(group, map) {
+	const rust = new THREE.MeshStandardMaterial({ color: 0x6a4a38, roughness: 0.85, metalness: 0.3, emissive: 0x1c120c }), iron = new THREE.MeshStandardMaterial({ color: 0x3a3a40, roughness: 0.6, metalness: 0.5, emissive: 0x0e0e10 });
+	const lava = new THREE.MeshBasicMaterial({ color: 0xff7a24 }), glass = new THREE.MeshBasicMaterial({ color: 0xffc870 });
+	const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; group.add(m); return m; };
+	const HX = map.hx, HZ = map.hz, top = 8.4;
+	// 천장 크레인 대들보(x 방향) + 레일(z 방향)
+	for (const z of [-HZ * 0.6, 0, HZ * 0.6]) add(new THREE.BoxGeometry(HX * 2, 0.5, 0.5), iron, 0, top, z);
+	for (const x of [-HX + 1, HX - 1]) add(new THREE.BoxGeometry(0.6, 0.6, HZ * 2), iron, x, top + 0.2, 0);
+	// 매달린 도가니(체인 + 기울어진 큰 통 + 쇳물)
+	for (const [x, z, tilt] of [[-9, -8, 0.5], [10, 6, -0.35], [-4, 14, 0.2]]) {
+		add(new THREE.CylinderGeometry(0.05, 0.05, top - 6.2, 6), iron, x - 0.9, (top + 6.2) / 2, z); add(new THREE.CylinderGeometry(0.05, 0.05, top - 6.2, 6), iron, x + 0.9, (top + 6.2) / 2, z);
+		const g = new THREE.Group(); g.position.set(x, 5.2, z); g.rotation.z = tilt; group.add(g);
+		const bucket = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.2, 2.2, 20, 1, true), new THREE.MeshStandardMaterial({ color: 0x5a3a2a, roughness: 0.9, metalness: 0.35, side: THREE.DoubleSide, emissive: 0x1c120c })); bucket.castShadow = true; g.add(bucket);
+		const rim = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.1, 6, 20), iron); rim.rotation.x = Math.PI / 2; rim.position.y = 1.1; g.add(rim);
+		const mol = new THREE.Mesh(new THREE.CircleGeometry(1.5, 20), lava); mol.rotation.x = -Math.PI / 2; mol.position.y = 0.6; g.add(mol);
+		const l = new THREE.PointLight(0xff7a2a, 40, 14, 1.8); l.position.set(x, 5.2, z); group.add(l);
+	}
+	// 철제 통로 난간(kind 'catwalk' 상자 둘레) + 지지대
+	for (const b of map.solids.filter(s => s.kind === 'catwalk')) {
+		const w = b.maxX - b.minX, d = b.maxZ - b.minZ, y = b.maxY, cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2;
+		for (const sz of [-1, 1]) { add(new THREE.BoxGeometry(w, 0.06, 0.06), iron, cx, y + 1.0, cz + sz * (d / 2 - 0.05)); add(new THREE.BoxGeometry(w, 0.05, 0.05), iron, cx, y + 0.5, cz + sz * (d / 2 - 0.05));
+			for (let x = b.minX + 0.2; x <= b.maxX; x += 1.6) add(new THREE.BoxGeometry(0.06, 1.0, 0.06), iron, x, y + 0.5, cz + sz * (d / 2 - 0.05)); }
+		add(new THREE.BoxGeometry(0.06, 1.0, d), iron, b.minX + 0.05, y + 0.5, cz); add(new THREE.BoxGeometry(0.06, 1.0, d), iron, b.maxX - 0.05, y + 0.5, cz); add(new THREE.BoxGeometry(w, 0.05, 0.05), iron, cx, y - 0.2, cz);
+	}
+	// 벽 배관 + 불 켜진 창
+	for (const sz of [-1, 1]) {
+		for (const y of [3.2, 6.4]) { add(new THREE.CylinderGeometry(0.28, 0.28, HX * 2, 10), rust, 0, y, sz * (HZ - 0.5)).rotation.z = Math.PI / 2; }
+		for (const x of [-12, 0, 12]) { const win = add(new THREE.BoxGeometry(3, 1.6, 0.1), glass, x, 5.0, sz * (HZ - 0.05)); win.castShadow = false; const l = new THREE.PointLight(0xffb060, 14, 16, 1.8); l.position.set(x, 4.6, sz * (HZ - 2)); group.add(l); }
+	}
+}
+
 export function buildArena(scene, map) {
 	const t = map.theme;
 	const group = new THREE.Group();
@@ -175,7 +207,7 @@ export function buildArena(scene, map) {
 
 	// 외벽 상단 네온 띠와 바닥 안전선
 	const ring = [[0, -map.hz + 0.05, map.hx * 2, 0.15], [0, map.hz - 0.05, map.hx * 2, 0.15], [-map.hx + 0.05, 0, 0.15, map.hz * 2], [map.hx - 0.05, 0, 0.15, map.hz * 2]];
-	for (const [x, z, w, d] of ring) {
+	for (const [x, z, w, d] of map.theme.scenery === 'lab' ? [] : ring) {
 		const s = new THREE.Mesh(new THREE.BoxGeometry(w, 0.15, d), accent); s.position.set(x, 1.4, z); group.add(s);
 		const f = new THREE.Mesh(new THREE.BoxGeometry(w, 0.02, d), accent); f.position.set(x, 0.011, z); group.add(f);
 	}
@@ -189,6 +221,7 @@ export function buildArena(scene, map) {
 	}
 
 	if (t.scenery === 'mountain') addMountains(group, map);
+	if (t.scenery === 'lab') addLab(group, map);
 
 	// 떠다니는 먼지 입자
 	const n = 260, pos = new Float32Array(n * 3);

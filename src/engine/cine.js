@@ -21,7 +21,7 @@ export function createStoryCine(scene, spec = {}) {
 	const names = ['나', ...(spec.cast ?? []).filter(n => n !== '나')];
 	const M = MOODS[spec.mood] ?? MOODS.dawn, root = new THREE.Group(); scene.add(root);
 	const chars = {};
-	names.forEach(n => { const c = CAST[n]; if (!c) return; const m = c.id === 'monster' ? createMonster({ scale: c.scale }) : createPerson(c.id, { hold: spec.hold?.[n] }); root.add(m); chars[n] = { m, pos: new V3(), dead: false, k: c.scale ?? 1 }; });
+	names.forEach(n => { const c = CAST[n]; if (!c) return; const m = c.id === 'monster' ? createMonster({ scale: c.scale }) : createPerson(c.id, { hold: spec.hold?.[n] }); if (c.scale && c.id !== 'monster') m.scale.setScalar(c.scale); root.add(m); chars[n] = { m, pos: new V3(), dead: false, k: c.scale ?? 1 }; });
 	// 배치: 나는 앞쪽, 다른 사람들은 마주 보고 선다 (사람이 1명이면 가운데에서 마주 봄)
 	const others = names.slice(1).filter(n => chars[n]);
 	chars['나'].pos.set(X, 0, 4.2);

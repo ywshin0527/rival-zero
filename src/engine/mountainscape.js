@@ -88,6 +88,33 @@ export function buildMountainScape(group, sun) {
 		}
 	}
 
+	// 정상 연구소(녹슨 주조 공장 풍): 거무튀튀한 벽돌·철판 건물 + 굴뚝·배관 + 불 켜진 창 + 철제 계단·난간 통로 + 크레인에 매달린 도가니
+	{ const L = MOUNTAIN.lab, g = new THREE.Group(); g.position.set(0, MOUNTAIN.peak, 0); group.add(g);
+		const wall = new THREE.MeshStandardMaterial({ color: 0x6a5a50, roughness: 0.9, metalness: 0.2, emissive: 0x2a2018, emissiveIntensity: 0.9 }), rust = new THREE.MeshStandardMaterial({ color: 0x7a4a34, roughness: 0.85, metalness: 0.3, emissive: 0x2a140c }), iron = new THREE.MeshStandardMaterial({ color: 0x4a4a52, roughness: 0.6, metalness: 0.3, emissive: 0x16161a });
+		const glass = new THREE.MeshBasicMaterial({ color: 0xffc060 }), lava = new THREE.MeshBasicMaterial({ color: 0xff7a24 });
+		const add = (geo, mat, x, y, z, par = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; par.add(m); return m; };
+		add(new THREE.BoxGeometry(L.hx * 2, L.h, L.hz * 2), wall, 0, L.h / 2, 0);
+		add(new THREE.BoxGeometry(L.hx * 2 + 0.6, 0.5, L.hz * 2 + 0.6), iron, 0, L.h + 0.25, 0);
+		add(new THREE.BoxGeometry(L.hx * 1.2, 2.2, L.hz * 1.2), wall, -L.hx * 0.3, L.h + 1.6, 0); // 위층 상자
+		for (const x of [-L.hx * 0.55, L.hx * 0.1]) for (const sz of [-1, 1]) add(new THREE.BoxGeometry(2.2, 1.4, 0.1), glass, x, L.h + 1.7, sz * (L.hz * 0.6 + 0.05)); // 위층 창
+		const chim = add(new THREE.CylinderGeometry(0.9, 1.2, 11, 12), rust, L.hx - 1.6, L.h + 5.5, -L.hz + 1.4); add(new THREE.TorusGeometry(0.95, 0.12, 6, 14), iron, L.hx - 1.6, L.h + 11, -L.hz + 1.4).rotation.x = Math.PI / 2; // 굴뚝
+		for (const y of [1.6, 3.4]) add(new THREE.CylinderGeometry(0.32, 0.32, L.hx * 2 + 1, 10), rust, 0, y, -L.hz - 0.5).rotation.z = Math.PI / 2; // 뒷벽 배관
+		for (const sz of [-1, 1]) for (let i = -2; i <= 2; i++) { const w = add(new THREE.BoxGeometry(1.5, 1.8, 0.08), i === 1 ? glass : iron, i * 2.7, 3.4, sz * (L.hz + 0.04)); w.castShadow = false; } // 창(하나만 불이 켜짐)
+		add(new THREE.BoxGeometry(2.6, 3.4, 0.1), iron, 0, 1.7, L.hz + 0.05); add(new THREE.BoxGeometry(2.2, 0.12, 0.12), glass, 0, 3.55, L.hz + 0.12); // 철문 + 위 램프
+		// 오른쪽 벽: 철제 계단 + 난간 통로
+		const sx = L.hx + 1.2;
+		for (let k = 0; k < 6; k++) add(new THREE.BoxGeometry(2.0, 0.12, 0.9), iron, sx, 0.5 + k * 0.5, -L.hz + 0.8 + k * 0.9 - 0.0 + 0);
+		add(new THREE.BoxGeometry(2.0, 0.14, 6.5), iron, sx, 3.3, L.hz * 0.2 + 0.3); // 통로
+		for (const dx of [-1, 1]) { add(new THREE.BoxGeometry(0.06, 0.06, 6.5), iron, sx + dx * 0.95, 4.3, L.hz * 0.2 + 0.3); for (let z = -2.6; z <= 3.3; z += 1.4) add(new THREE.BoxGeometry(0.06, 1.0, 0.06), iron, sx + dx * 0.95, 3.8, L.hz * 0.2 + 0.3 + z); }
+		// 왼쪽: 크레인 팔 + 쇠사슬 + 기울어진 도가니(쇳물)
+		const cx = -L.hx - 3.5;
+		add(new THREE.CylinderGeometry(0.28, 0.4, 11, 8), iron, cx, 5.5, 0); add(new THREE.BoxGeometry(0.4, 0.4, 8), iron, cx, 11, 2.6);
+		for (const dz of [-0.8, 0.8]) add(new THREE.CylinderGeometry(0.04, 0.04, 4.6, 6), iron, cx, 8.6, 5.4 + dz);
+		const bk = new THREE.Group(); bk.position.set(cx, 5.8, 5.4); bk.rotation.z = 0.45; g.add(bk);
+		add(new THREE.CylinderGeometry(1.5, 1.05, 2.1, 18, 1, true), new THREE.MeshStandardMaterial({ color: 0x6a4a3a, roughness: 0.9, metalness: 0.3, side: THREE.DoubleSide, emissive: 0x2a1810 }), 0, 0, 0, bk);
+		const mol = add(new THREE.CircleGeometry(1.35, 18), lava, 0, 0.55, 0, bk); mol.rotation.x = -Math.PI / 2;
+		const lamp = new THREE.PointLight(0xff9a40, 120, 40, 1.6); lamp.position.set(0, 3.5, L.hz + 3); g.add(lamp); const lamp2 = new THREE.PointLight(0xff7a24, 80, 26, 1.8); lamp2.position.set(cx, 6, 5.4); g.add(lamp2); }
+
 	// 정상 깃발
 	{ const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 12, 6), wood); pole.position.set(0, MOUNTAIN.peak + 6, 0); group.add(pole);
 		const fl = new THREE.Mesh(new THREE.PlaneGeometry(6, 3.4), new THREE.MeshBasicMaterial({ color: 0xff5a4a, side: THREE.DoubleSide })); fl.position.set(3.1, MOUNTAIN.peak + 10, 0); group.add(fl); }

@@ -82,6 +82,14 @@ const DEFS = {
 		// 박스 벽·기둥 없이 둥근 천연 동굴(CAVE). 경계는 투명 영역(caveZone), 모습은 engine/arena.js가 만든다.
 		cave: true, half: [], center: [],
 	},
+	// 연구소(스토리 전용): 어둑한 녹슨 주조 공장 — 철제 통로(난간)·계단·천장 크레인에 매달린 도가니. 모습은 engine/arena.js addLab.
+	lab: {
+		name: 'LAB', theme: { sky: [0x0a0806, 0x1a1410, 0x2a1e16], fog: 0x1a120c, fogDensity: 0.016, sun: 0xffb070, sunPos: [-10, 26, -6],
+			sunPower: 1.5, hemi: [0xffc890, 0x2a1c14, 0.85], accent: 0xff8a3d, floor: 'tile', wall: 'metal', crate: 'metal', env: 0.6, scenery: 'lab' },
+		half: [B(0, -14, 18, 0.3, 3, 2.6, 'catwalk'), ...stairs(-7, -15.5, 4, 2.4, 0.65, 1.2), B(-8.6, -14, 0.4, 2.6, 0.4, 0, 'pillar'), B(8.6, -14, 0.4, 2.6, 0.4, 0, 'pillar'),
+			B(-12, -6, 4, 1.4, 3, 0, 'crate', true), B(12, -6, 4, 1.4, 3, 0, 'crate', true), B(-5, -7, 3, 2.2, 3, 0, 'crate'), B(6, -22, 3, 2.4, 3, 0, 'crate'), B(-14, -22, 2, 3.5, 2, 0, 'pillar'), B(14, -22, 2, 3.5, 2, 0, 'pillar')],
+		center: [B(0, 0, 5, 1.2, 5, 0, 'crate', true)],
+	},
 	vault: {
 		name: 'NEON VAULT', theme: { sky: [0x05030c, 0x1a0b33, 0x3a1466], fog: 0x1a0c33, fogDensity: 0.012, sun: 0xb8a0ff, sunPos: [0, 26, 8],
 			sunPower: 1.9, hemi: [0x8a6cff, 0x1a1030, 1.3], accent: 0xc050ff, floor: 'tile', wall: 'metal', crate: 'metal', env: 1.0 },
@@ -94,7 +102,7 @@ const DEFS = {
 
 export const MAP_IDS = Object.keys(DEFS);
 export const SNOW_MAP_IDS = ['sled', 'ski']; // 눈싸움 모드 전용 맵
-export const STORY_MAP_IDS = ['mountain', 'cave']; // 스토리 전용 맵
+export const STORY_MAP_IDS = ['mountain', 'cave', 'lab']; // 스토리 전용 맵
 export const QUICK_MAP_IDS = MAP_IDS.filter(id => !SNOW_MAP_IDS.includes(id) && !STORY_MAP_IDS.includes(id)); // 일반 대전(퀵매치·랭크·친선)에서 쓰는 맵
 
 function assemble(id, name, theme, props, spawns, extra = {}, dim = { hx: HX, hz: HZ }) {

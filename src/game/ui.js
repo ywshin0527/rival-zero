@@ -48,10 +48,10 @@ export function createUi(api) {
 		const s = api.save(), step = journeyStep(s), pct = journeyPercent(step), done = step >= JOURNEY.length, box = $('journey');
 		const when = s.journeySavedAt ? new Date(s.journeySavedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : null;
 		box.innerHTML = `<div class="jpct">${pct}%<small>완료</small></div><div class="jbar"><i style="width:${pct}%"></i></div>
-			<div class="jnext">${done ? '지금까지의 이야기를 모두 마쳤어요. 다음 이야기는 준비 중이에요.' : (step ? '다음: ' : '') + JOURNEY[step].title}</div>
+			<div class="jnext">${done ? '이야기를 모두 마쳤어요. 끝까지 함께해 주셔서 고마워요.' : (step ? '다음: ' : '') + JOURNEY[step].title}</div>
 			<div class="jsaved">💾 ${when ? '저장됨 · ' + when : '진행은 자동으로 저장돼요'}</div>
 			<div class="jbtns"><button class="primary" id="j-go">${step === 0 ? '시작하기' : done ? '마지막 장면 다시 보기' : '이어하기'}</button>${step ? '<button id="j-restart">처음부터 다시 보기</button>' : ''}</div>
-			<div class="jsteps">${JOURNEY.map((j, i) => `<div class="${i < step ? 'done' : i === step ? 'cur' : ''}">${i <= step ? j.title : '???'}</div>`).join('')}<div>…이어지는 이야기 (준비 중)</div></div>`;
+			<div class="jsteps">${JOURNEY.map((j, i) => `<div class="${i < step ? 'done' : i === step ? 'cur' : ''}">${i <= step ? j.title : '???'}</div>`).join('')}</div>`;
 		$('j-go').onclick = () => { sfx.play('click'); runJourney(done ? JOURNEY.length - 1 : step); };
 		if (step) $('j-restart').onclick = () => { sfx.play('click'); runJourney(0); };
 	}
@@ -60,9 +60,9 @@ export function createUi(api) {
 		const j = JOURNEY[i]; if (!j) { show('story'); return; }
 		const c = CHAPTERS[j.ch], next = () => { api.journeyDone(i); runJourney(i + 1); };
 		if (j.kind === 'cine') return playCine(c[j.lines], j.scene ? { mapId: j.scene.mapId, story: { ...j.scene } } : storyScene(c), next);
-		if (j.kind === 'explore') return api.startExplore({ mapId: j.mapId, from: j.from, to: j.to, title: j.title, goal: j.goal }, next);
+		if (j.kind === 'explore') return api.startExplore({ mapId: j.mapId, alone: j.alone, from: j.from, to: j.to, title: j.title, goal: j.goal }, next);
 		const f = c.fight, pre = [...(j.pre ?? [])];
-		const go = () => api.startMatch({ mapId: f.mapId, toWin: f.toWin, botToWin: f.botToWin, equip: f.equip, only: f.only, rule: f.rule, infiniteAmmo: f.infiniteAmmo, counter: f.counter, versus: f.versus, ally: f.ally, dash: f.dash, playerSpawn: f.playerSpawn, squad: f.squad, chapterIndex: j.ch, journeyStep: i, bot: { ...f.foe } });
+		const go = () => api.startMatch({ mapId: f.mapId, toWin: f.toWin, botToWin: f.botToWin, equip: f.equip, only: f.only, rule: f.rule, infiniteAmmo: f.infiniteAmmo, counter: f.counter, versus: f.versus, ally: f.ally, dash: f.dash, playerSpawn: f.playerSpawn, squad: f.squad, playerHp: f.playerHp, roundTime: f.roundTime, bleed: f.bleed, chapterIndex: j.ch, journeyStep: i, bot: { ...f.foe } });
 		const runPre = () => { const k = pre.shift(); if (!k) return go(); if (k === 'choice') return askChoice(c.choice, runPre); playCine(c[k], storyScene(c), runPre); };
 		runPre();
 	}
@@ -72,7 +72,7 @@ export function createUi(api) {
 	function startChapter(i) {
 		const c = CHAPTERS[i], f = c.fight;
 		if (!f) { playCine(c.intro, storyScene(c), () => { api.clearChapter(i); show('story'); }); return; } // 전투 없는 컷신 챕터
-		const go = () => api.startMatch({ mapId: f.mapId, toWin: f.toWin, botToWin: f.botToWin, equip: f.equip, only: f.only, rule: f.rule, infiniteAmmo: f.infiniteAmmo, counter: f.counter, versus: f.versus, ally: f.ally, dash: f.dash, playerSpawn: f.playerSpawn, squad: f.squad, chapterIndex: i, bot: { ...f.foe } });
+		const go = () => api.startMatch({ mapId: f.mapId, toWin: f.toWin, botToWin: f.botToWin, equip: f.equip, only: f.only, rule: f.rule, infiniteAmmo: f.infiniteAmmo, counter: f.counter, versus: f.versus, ally: f.ally, dash: f.dash, playerSpawn: f.playerSpawn, squad: f.squad, playerHp: f.playerHp, roundTime: f.roundTime, bleed: f.bleed, chapterIndex: i, bot: { ...f.foe } });
 		const before = () => c.before ? playCine(c.before, storyScene(c), go) : go();
 		const choose = () => c.choice ? askChoice(c.choice, before) : before();
 		playCine(c.intro, storyScene(c), choose);

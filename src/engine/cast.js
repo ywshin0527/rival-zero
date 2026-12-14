@@ -7,6 +7,9 @@ const ROLES = {
 	me: { skin: 0xd9ad88, hair: 0x15110e, hairStyle: 'short', top: 0x4a5560, topAccent: 0xe8ecef, pants: 0x1f232b, shoes: 0xe4e4e4, iris: 0x3a2a1c, helm: 0xdfe6ee, armor: 0x5a6672, padScale: 1, visor: 0x6ad0ff, kind: 'jacket' },
 	friend: { skin: 0xe8c3a0, hair: 0x4a3020, hairStyle: 'swoop', top: 0x2f5fa8, topAccent: 0x1c3a6e, pants: 0x3a3f4a, shoes: 0x2a2a2e, iris: 0x4a6a8a, helm: 0x2f5fa8, armor: 0x34527e, padScale: 1, visor: 0x7aa0ff, kind: 'hoodie' },
 	monster: { skin: 0x5a4a48, hair: 0x120c0c, hairStyle: 'cap', top: 0x3a2c2c, topAccent: 0x241a1a, pants: 0x2a2020, shoes: 0x1a1212, iris: 0xaa2010, kind: 'jacket', vest: false },
+	dad: { skin: 0xc9a07c, hair: 0x2a2018, hairStyle: 'short', top: 0x3f4a34, topAccent: 0x2a3322, pants: 0x2f3626, shoes: 0x1c1a16, iris: 0x2a1c14, helm: 0x4a5a3a, armor: 0x3a4630, padScale: 1.1, visor: 0xffc860, kind: 'tactical', vest: true },
+	mom: { skin: 0xecc9a8, hair: 0x4a2c1c, hairStyle: 'swoop', top: 0xc87a6a, topAccent: 0x9a5448, pants: 0x4a4560, shoes: 0xe0d8d0, iris: 0x5a3a24, helm: 0xe8c8b8, armor: 0xb86a5c, padScale: 0.9, visor: 0xffb0a0, kind: 'hoodie' },
+	robot: { skin: 0x8a929c, hair: 0x20242a, hairStyle: 'cap', top: 0x30343c, topAccent: 0x5a6068, pants: 0x2a2e36, shoes: 0x16181c, iris: 0xff2a1a, helm: 0x9aa2ac, armor: 0x6a727c, padScale: 1.7, visor: 0xff2a1a, kind: 'tactical', vest: true },
 	guard: { skin: 0xc9a384, hair: 0x101010, hairStyle: 'cap', top: 0x1a1d22, topAccent: 0x3a3f48, pants: 0x16181c, shoes: 0x0c0c0e, iris: 0x2a1c14, helm: 0x1b1e24, armor: 0x3a3f4a, padScale: 1.3, visor: 0xff5040, kind: 'tactical', vest: true },
 };
 

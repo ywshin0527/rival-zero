@@ -96,10 +96,10 @@ test('맵: 스폰이 막히지 않고 웨이포인트가 충분하다', () => {
 });
 
 test('스토리 데이터 참조 검증', () => {
-	assert.equal(TOTAL_CHAPTERS, 7); assert.equal(CHAPTERS.length, 4); assert.equal(CHAPTERS.length + COMING_CHAPTERS, 7);
+	assert.equal(TOTAL_CHAPTERS, 9); assert.equal(CHAPTERS.length, 9); assert.equal(CHAPTERS.length + COMING_CHAPTERS, TOTAL_CHAPTERS); // 회상·연구소·마지막 전투 2판·집까지
 	for (const c of CHAPTERS) {
 		assert.ok(MAP_IDS.includes(c.scene.mapId), c.id);
-		if (c.fight) { assert.ok(MAP_IDS.includes(c.fight.mapId), c.id); assert.ok(WEAPONS[c.fight.equip] && WEAPONS[c.fight.foe.weapon], c.id); }
+		if (c.fight) { assert.ok(MAP_IDS.includes(c.fight.mapId), c.id); assert.ok((!c.fight.equip || WEAPONS[c.fight.equip]) && WEAPONS[c.fight.foe.weapon], c.id); }
 		if (c.fight) assert.ok(c.fight.foe.difficulty >= 1 && c.fight.foe.difficulty <= 8);
 		for (const l of [...c.intro, ...(c.outro ?? [])]) if (l.act) { const [n, what] = l.act.split(':'); assert.ok(CAST[n] && ['robot', 'shoot', 'fall', 'bleed', 'aim'].includes(what), l.act); } // 컷신 act 검증
 		for (const l of [...c.intro, ...(c.memory ?? []), ...(c.before ?? []), ...(c.outro ?? []), ...(c.choice?.refused ?? []), ...(c.choice?.accepted ?? [])]) assert.ok(CAST[l.who] || ['내레이션', 'SYSTEM'].includes(l.who), l.who);
@@ -536,14 +536,26 @@ test('동굴 맵: 박스 벽 없이 둥근 투명 경계, 걸어서 벽까지 �
 test('이어지는 여정: 단계마다 저장·진행률, 예전 챕터 저장 이전, 다시 보기는 진행 안 바꿈', async () => {
 	const { JOURNEY, journeyPercent, journeyFromChapter } = await import('../src/core/story.js');
 	const { advanceJourney, journeyStep } = await import('../src/core/progress.js');
-	assert.equal(journeyPercent(0), 0); assert.ok(journeyPercent(JOURNEY.length) < 100 && journeyPercent(JOURNEY.length) > 50); // 뒷이야기는 준비 중
+	assert.equal(journeyPercent(0), 0); assert.equal(journeyPercent(JOURNEY.length), 100); // 이야기를 모두 마치면 100%
 	for (let i = 1; i <= JOURNEY.length; i++) assert.ok(journeyPercent(i) > journeyPercent(i - 1));
 	for (const s of JOURNEY) { if (s.kind !== 'explore') assert.ok(CHAPTERS[s.ch]); if (s.kind === 'cine') assert.ok(CHAPTERS[s.ch][s.lines]?.length); if (s.kind === 'fight') assert.ok(CHAPTERS[s.ch].fight); }
 	assert.ok(JOURNEY.filter(s => s.kind === 'explore').length >= 2 && JOURNEY.some(s => s.kind === 'explore' && s.to.cave)); // 직접 걸어 올라가 동굴을 찾는다
 	assert.ok(CHAPTERS[0].memory.length >= 5); // 아빠와의 추억
 	assert.ok(CHAPTERS[3].intro.some(l => l.act === '친구:bleed'));
+	{ const ids = JOURNEY.map(j => j.id); assert.deepEqual(ids.slice(-6), ['recall', 'climb3', 'lab', 'final1', 'final2', 'home']); // 회상 → 정상 → 연구소 → 마지막 전투 → 집
+		const f1 = CHAPTERS[JOURNEY.find(j => j.id === 'final1').ch].fight, f2 = CHAPTERS[JOURNEY.find(j => j.id === 'final2').ch].fight;
+		assert.equal(f1.foe.hp, 5000); assert.equal(f1.playerHp, 500); assert.ok(f1.foe.volley.count >= 3 && f1.bleed > 0); assert.equal(f2.playerHp, 500); assert.ok(!f2.equip && !f2.only); // 2차전은 내 무기로
+		assert.ok(JOURNEY.find(j => j.id === 'climb3').alone); } // 친구는 죽어서 정상은 혼자 오른다
 	const s0 = defaultSave(); assert.equal(journeyStep(s0), 0);
 	assert.equal(journeyStep({ ...s0, story: 2 }), journeyFromChapter(2)); assert.equal(JOURNEY[journeyFromChapter(2)].id, 'climb2');
 	const s1 = advanceJourney(s0, 0); assert.equal(journeyStep(s1), 1); assert.equal(journeyStep(advanceJourney(s1, 0)), 1); // 다시 본 단계는 그대로
 	const s2 = applyResult(s1, { won: true, rp: 0, coins: 0, kills: 1, deaths: 0, headshots: 0, journeyStep: 1 }); assert.equal(journeyStep(s2), 2);
+});
+
+test('산 정상 연구소: 정상까지 열려 있고 건물이 길을 막으며 봇은 중턱까지만', async () => {
+	const { MOUNTAIN, inPlayZone, labBox, journeySpot, mountainMapData } = await import('../src/core/mountain.js');
+	const g = journeySpot({ t: 0.95, off: 0 }); assert.ok(inPlayZone(g.x, g.z)); // 정상 목표 지점은 걸을 수 있다
+	const L = labBox(); assert.ok(Math.hypot(g.x, g.z) > Math.max(L.w, L.d) / 2); // 목표가 건물 안이 아니다
+	const wp = mountainMapData().waypoints; assert.ok(wp.length && wp.every(w => nearestOK(w))); function nearestOK(w) { return inPlayZone(w.x, w.z); }
+	assert.ok(MOUNTAIN.botT < MOUNTAIN.wallT); // 봇 순찰 한계는 걸을 수 있는 한계보다 낮다
 });

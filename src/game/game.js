@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { buildMap, buildLobby, caveRoof } from '../core/maps.js';
 import { RULES, damageFor, roundOutcome, matchWinner, matchReward, rankedDelta, rankedBotDelta, isBackstab, clamp, currentSpread, explosionDamage, meleeHit, reflectVelocity, stepProjectile } from '../core/rules.js';
 import { hasLineOfSight, BODY, moveBody } from '../core/collision.js';
-import { trailSpot, bridgeSite, journeySpot } from '../core/mountain.js';
+import { trailSpot, bridgeSite, journeySpot, MOUNTAIN } from '../core/mountain.js';
+const MOUNTAIN_CAVE_T = MOUNTAIN.caveT;
 import { WEAPONS, SKINS, CATEGORIES } from '../core/weapons.js';
 import { buildArena } from '../engine/arena.js';
 import { createHumanoid, animateHumanoid } from '../engine/humanoid.js';
@@ -34,7 +35,7 @@ export class Game {
 
 	startMatch(cfg) {
 		this.stopMatch();
-		this.cfg = cfg; this.map = buildMap(cfg.mapId);
+		this.cfg = cfg; this.map = buildMap(cfg.mapId); this.player.maxHp = cfg.playerHp ?? RULES.maxHealth; // 스토리 전투는 내 체력을 따로 줄 수 있다
 		this.arena = buildArena(this.rd.scene, this.map);
 		this.bot = this.makeBot(cfg.bot);
 		this.botMesh = this.foeMesh(cfg.bot); this.rd.scene.add(this.botMesh);
@@ -58,9 +59,10 @@ export class Game {
 		this.player.loadout = cfg.loadout; this.player.weaponId = cfg.loadout[0]; this.player.prevId = cfg.loadout[1];
 		this.player.resetRound({ x: st.x, z: st.z, yaw: st.yaw }, 1, true); this.player.pos.y = st.y;
 		this.viewmodel.set(this.player.weapon, this.skinFor(this.player.weaponId));
+		if (cfg.alone) this.ally = null; else { // 친구가 곁을 따라온다(친구가 없는 구간은 혼자)
 		const mesh = createPerson('friend', { hold: 'rifle' }); this.rd.scene.add(mesh);
-		const fs = trailSpot(cfg.from.t ?? 0, 2.2), fb = { pos: { x: fs.x, y: fs.y, z: fs.z }, vel: { x: 0, y: 0, z: 0 }, height: BODY.height, onGround: true, yaw: st.yaw, pitch: 0, alive: true, speed: 0, cfg: {} };
-		this.ally = { bot: fb, mesh, follow: true };
+		const fs = trailSpot(cfg.from.t ?? MOUNTAIN_CAVE_T, 2.2), fb = { pos: { x: fs.x, y: fs.y, z: fs.z }, vel: { x: 0, y: 0, z: 0 }, height: BODY.height, onGround: true, yaw: st.yaw, pitch: 0, alive: true, speed: 0, cfg: {} };
+		this.ally = { bot: fb, mesh, follow: true }; }
 		// 목표 표시: 하늘로 솟는 빛기둥 + 바닥 고리
 		const gm = new THREE.Group(), beamM = new THREE.MeshBasicMaterial({ color: 0xffd060, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending });
 		const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 60, 16, 1, true), beamM); beam.position.y = 30; gm.add(beam);
@@ -94,7 +96,7 @@ export class Game {
 
 	makeBot(c) { const b = new Bot(c); b.post = c.post ?? null; if (c.scale) { b.height = BODY.height * c.scale; b.hitPad = (c.scale - 1) * 0.45; } return b; }
 	meshFor(b) { return b === this.bot ? this.botMesh : this.ally?.bot === b ? this.ally.mesh : this.squad.find(q => q.bot === b)?.mesh; }
-	foeMesh(c) { return c.cast === 'monster' ? createMonster({ scale: c.scale }) : c.cast ? createPerson(c.cast, { hold: c.weapon === 'katana' ? 'katana' : 'rifle' }) : createHumanoid(c.color, c.color); }
+	foeMesh(c) { return c.cast === 'monster' ? createMonster({ scale: c.scale }) : c.cast ? (() => { const m = createPerson(c.cast, { hold: c.weapon === 'katana' ? 'katana' : 'rifle' }); if (c.scale) m.scale.setScalar(c.scale); return m; })() : createHumanoid(c.color, c.color); }
 	// 슬램 예고: 바닥에 붉은 원(범위)을 깐다
 	showTele(t) {
 		this.hideTele();
@@ -109,7 +111,11 @@ export class Game {
 		const disc = new THREE.Mesh(new THREE.CircleGeometry(h.r, 40), red); disc.rotation.x = -Math.PI / 2; const rg = new THREE.Mesh(new THREE.RingGeometry(h.r - 0.2, h.r, 40), ring); rg.rotation.x = -Math.PI / 2;
 		g.add(disc, rg); g.position.set(h.x, 0.07, h.z); this.rd.scene.add(g);
 		let obj;
-		if (h.kind === 'ice') { // 고드름: 천장에 매달려 반짝이다가 마지막에 떨어진다
+		if (h.kind === 'missile') { // 미사일: 하늘에서 비스듬히 내리꽂힌다(붉은 원 자리에 폭발)
+			obj = new THREE.Group(); const bodyM = new THREE.MeshStandardMaterial({ color: 0xb8bec6, roughness: 0.3, metalness: 0.9 }), fireM = new THREE.MeshBasicMaterial({ color: 0xff8a2a });
+			const body = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 1.8, 12), bodyM); const nose = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.6, 12), new THREE.MeshStandardMaterial({ color: 0xd03a2a, roughness: 0.4 })); nose.position.y = -1.2; const fl = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.1, 8), fireM); fl.position.y = 1.4; fl.rotation.x = Math.PI;
+			obj.add(body, nose, fl); h.top = 34; obj.position.set(h.x + 10, h.top, h.z); obj.lookAt(h.x, 0, h.z); obj.rotateX(-Math.PI / 2);
+		} else if (h.kind === 'ice') { // 고드름: 천장에 매달려 반짝이다가 마지막에 떨어진다
 			obj = new THREE.Group(); const iceM = new THREE.MeshStandardMaterial({ color: 0xcfeaff, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.88, emissive: 0x4a7aa0, emissiveIntensity: 0.35 });
 			const big = new THREE.Mesh(new THREE.ConeGeometry(0.55, 3.4, 8), iceM); big.rotation.x = Math.PI; obj.add(big);
 			for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.5, 6), iceM); c.rotation.x = Math.PI; c.position.set(Math.cos(i * 2.1) * 0.45, 0.6, Math.sin(i * 2.1) * 0.45); obj.add(c); }
@@ -130,11 +136,12 @@ export class Game {
 		for (const h of this.hazards.slice()) {
 			h.t += dt; const k = Math.min(1, h.t / h.T);
 			h.red.opacity = 0.18 + 0.45 * k + (k > 0.7 ? 0.15 * Math.sin(h.t * 40) : 0);
-			if (h.kind === 'ice') { const f = Math.max(0, (k - 0.62) / 0.38); h.obj.position.y = h.top - (h.top - 1.7) * f * f; h.obj.rotation.y = Math.sin(h.t * 30) * 0.04 * (1 - f); }
+			if (h.kind === 'missile') { const f = k * k; h.obj.position.set(h.x + 10 * (1 - f), h.top * (1 - f) + 0.6, h.z); }
+			else if (h.kind === 'ice') { const f = Math.max(0, (k - 0.62) / 0.38); h.obj.position.y = h.top - (h.top - 1.7) * f * f; h.obj.rotation.y = Math.sin(h.t * 30) * 0.04 * (1 - f); }
 			else { const e = k * k, y = h.from.y + (1 - h.from.y) * e + Math.sin(k * Math.PI) * 2.5; h.obj.position.set(h.from.x + (h.x - h.from.x) * e, y, h.from.z + (h.z - h.from.z) * e); h.obj.scale.setScalar(1 + k * 0.4); }
 			if (k < 1) continue;
-			const hitPt = { x: h.x, y: 0.05, z: h.z }; this.snowSplat(hitPt, { x: 0, y: 1, z: 0 }); this.shake = Math.max(this.shake, h.kind === 'fist' ? 0.6 : 0.35);
-			sfx.play(h.kind === 'fist' ? 'boom' : 'glass', { gain: h.kind === 'fist' ? 0.6 : 0.7, pan: clamp(this.relPan(hitPt), -1, 1) });
+			const hitPt = { x: h.x, y: 0.05, z: h.z }; this.snowSplat(hitPt, { x: 0, y: 1, z: 0 }); this.shake = Math.max(this.shake, h.kind === 'fist' ? 0.6 : h.kind === 'missile' ? 0.8 : 0.35);
+			sfx.play(h.kind === 'fist' || h.kind === 'missile' ? 'boom' : 'glass', { gain: h.kind === 'fist' ? 0.6 : 0.7, pan: clamp(this.relPan(hitPt), -1, 1) });
 			if (p.alive && Math.hypot(p.pos.x - h.x, p.pos.z - h.z) <= h.r + 0.3 && p.pos.y < 3) { const hp0 = p.hp; this.damagePlayer(h.dmg, h.src ? { x: h.src.pos.x, z: h.src.pos.z } : null); if (p.hp < hp0) sfx.play('hurt'); }
 			this.rd.scene.remove(h.g); this.rd.scene.remove(h.obj); this.hazards.splice(this.hazards.indexOf(h), 1);
 		}
@@ -260,6 +267,7 @@ export class Game {
 	cineAct(a) { this.cine?.act?.(a); }
 
 	stopMatch() {
+		this.player.maxHp = RULES.maxHealth;
 		if (this.online) { this.online.net.close(); this.online = null; }
 		if (this.cine) { this.cine.dispose(); this.cine = null; }
 		if (this.arena) { this.arena.dispose(); this.arena = null; }
@@ -375,7 +383,7 @@ export class Game {
 		for (const q of this.squad) place(q.bot, bs, q.cfg);
 		if (this.ally) { this.ally.bot.reset({ x: ps.x + 2, z: ps.z + (ps.z < 0 ? 2 : -2) }, 1); this.ally.bot.hp = this.ally.bot.maxHp; this.ally.bot.pos.y = gy(this.ally.bot.pos.x, this.ally.bot.pos.z); }
 		this.viewmodel.cancelReload(); this.clearThrown(); this.fx.clear();
-		this.state = 'countdown'; this.timer = RULES.countdown; this.roundTime = RULES.roundTime; this.lastBeep = 99;
+		this.state = 'countdown'; this.timer = RULES.countdown; this.roundTime = this.cfg.roundTime ?? RULES.roundTime; this.lastBeep = 99;
 		this.lastHitZone = null; this.botDeadT = 0;
 		this.hud.round(this.round, this.wins); this.counterLabel();
 		this.hud.banner(`ROUND ${this.round}`, this.cfg.rule ?? (this.cfg.bot.name + ' 와(과) 결투'), 1.4);
@@ -427,9 +435,10 @@ export class Game {
 			for (const q of this.squad) this.stepFoe(q.bot, dt, true);
 			this.stepAlly(dt, true);
 			this.updateHazards(dt);
+			if (this.cfg.bleed && player.alive) { player.hp = Math.max(0, player.hp - this.cfg.bleed * dt); if (player.hp <= 0) player.alive = false; } // 출혈: 시간이 갈수록 체력이 줄어든다
 			if (this.tele) { const fb = this.tele.follow; if (fb?.punchAt) this.tele.g.position.set(fb.punchAt.x, 0.06, fb.punchAt.z); if (fb && (!fb.alive || fb.windupT <= 0)) { this.hideTele(); } else { this.tele.t -= dt; this.tele.red.opacity = 0.2 + 0.4 * (1 - Math.max(0, this.tele.t) / this.tele.T); if (this.tele.t <= 0) this.hideTele(); } }
 			this.roundTime -= dt;
-			const out = roundOutcome(player.hp / RULES.maxHealth, this.totalHp() / this.totalMax(), this.roundTime <= 0);
+			const out = roundOutcome(player.hp / player.maxHp, this.totalHp() / this.totalMax(), this.roundTime <= 0);
 			if (out) this.endRound(out);
 		} else {
 			bot.update(dt, player, this.map, false); for (const q of this.squad) q.bot.update(dt, player, this.map, false); this.stepAlly(dt, false);
@@ -748,7 +757,7 @@ export class Game {
 		}
 		if (s.slam) { // 땅 찍기: 쾅! 천장에서 고드름이 붉은 원 자리로 떨어진다
 			this.shake = Math.max(this.shake, 0.7); sfx.play('boom', { gain: 0.5 });
-			for (const q of s.icicles) this.spawnHazard({ kind: 'ice', x: q.x, z: q.z, r: s.r, T: s.fall * (0.85 + Math.random() * 0.35), dmg: s.dmg, src: b });
+			for (const q of s.icicles) this.spawnHazard({ kind: s.missile ? 'missile' : 'ice', x: q.x, z: q.z, r: s.r, T: s.fall * (0.85 + Math.random() * 0.35), dmg: s.dmg, src: b });
 			return;
 		}
 		if (Math.hypot(dx, dz) <= s.reach + 0.3 && p.alive && p.pos.y < b.pos.y + 1.2) { this.damagePlayer(s.dmg, { x: b.pos.x, z: b.pos.z }); sfx.play('hurt'); }
@@ -862,7 +871,7 @@ export class Game {
 		rd.grade.uniforms.hurt.value = Math.max(0, rd.grade.uniforms.hurt.value - dt * 2) + (this.shake > 0.45 ? 0.05 : 0);
 		if (running) {
 			const spread = currentSpread(w, player.bloom, player.speed, player.ads, player.onGround);
-			this.hud.update({ maxHp: RULES.maxHealth, hp: player.hp, ammo: player.ammo[w.id], mag: w.mag, reserve: !player.infinite && w.mag > 0 && w.reload > 0 ? (player.reserve[w.id] ?? 0) : undefined, melee: w.category === 'melee', name: w.name, reloading: player.reloadT > 0, reloadFrac: player.reloadT > 0 ? 1 - player.reloadT / w.reload : 0,
+			this.hud.update({ maxHp: player.maxHp, hp: player.hp, ammo: player.ammo[w.id], mag: w.mag, reserve: !player.infinite && w.mag > 0 && w.reload > 0 ? (player.reserve[w.id] ?? 0) : undefined, melee: w.category === 'melee', name: w.name, reloading: player.reloadT > 0, reloadFrac: player.reloadT > 0 ? 1 - player.reloadT / w.reload : 0,
 				spread, fov: this.fov, time: this.state === 'live' ? this.roundTime : null, botHp: bot ? this.totalHp() : 0, botMax: bot ? this.totalMax() : RULES.maxHealth, ads: player.ads && w.scope, dash: player.dashEnabled, dashCd: player.dashCd / RULES.dashCooldown, slot: player.loadout.indexOf(w.id), loadout: player.loadout, ammoAll: player.ammo });
 		}
 		if (!this.headless) rd.render(dt);
