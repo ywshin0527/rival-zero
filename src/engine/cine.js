@@ -28,6 +28,8 @@ export function createStoryCine(scene, spec = {}) {
 	others.forEach((n, i) => chars[n].pos.set(X + (i - (others.length - 1) / 2) * 1.8, 0, 1.4 - (chars[n].k - 1) * 1.1)); // 거대한 괴물은 뒤로 물려 세운다
 	const target = others.length ? chars[others[0]].pos : new V3(X, 0, -3);
 	for (const [n, c] of Object.entries(chars)) { c.m.position.copy(c.pos); c.m.rotation.y = n === '나' ? facing(c.pos, target) : facing(c.pos, chars['나'].pos); }
+	// 상황극 연출: 시작하자마자 모두 걸어 들어온다(나는 앞에서, 상대는 안쪽에서). 괴물처럼 큰 인물은 제자리.
+	for (const [n, c] of Object.entries(chars)) { c.goal = c.pos.clone(); c.say = false; c.gest = null; c.walkV = 2.4; c.look = null; if (spec.entrance !== false && c.k <= 1) { c.pos.z += n === '나' ? 7 : -7; c.pos.x += n === '나' ? 2 : (n.length % 2 ? 2.5 : -2.5); c.m.position.copy(c.pos); } }
 	// 조명: 그림자를 만드는 키 스포트 + 림 + 하늘빛 필 + 카메라 보조광
 	root.add(new THREE.HemisphereLight(M.fill, 0x151515, 0.9));
 	const key = new THREE.SpotLight(M.key, M.ki, 30, 0.7, 0.6, 1.2); key.position.set(X - 4, 5.5, 8.5); key.target.position.set(X, 1.3, 2.8); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0004; key.shadow.radius = 4;
@@ -88,12 +90,43 @@ export function createStoryCine(scene, spec = {}) {
 		if (kind === 'low') return { p: [X - 3, 0.5, lerp(8, 7, s)], l: [X, 1.7, 2.6], fov: 50 };
 		return { p: [X - lerp(8, 6.5, s), 1.9, 3], l: [X, 1.5, 2.6], fov: 48 };
 	};
+	// 걸어서 목표 지점으로 이동하고, 도착하면 말하는 사람(없으면 상대)을 바라본다. 이동 중이면 true.
+	function stage(n, c, dt) {
+		if (c.dead) return false;
+		const dx = c.goal.x - c.pos.x, dz = c.goal.z - c.pos.z, d = Math.hypot(dx, dz);
+		let want;
+		if (d > 0.06) { const st = Math.min(d, c.walkV * dt); c.pos.x += dx / d * st; c.pos.z += dz / d * st; c.m.position.copy(c.pos); want = Math.atan2(dx, dz); }
+		else { const to = c.look ?? (speaker && speaker !== n && chars[speaker] ? chars[speaker].pos : n === '나' ? target : chars['나'].pos); want = facing(c.pos, to); }
+		let df = want - c.m.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); c.m.rotation.y += df * Math.min(1, dt * (d > 0.06 ? 8 : 4));
+		return d > 0.06;
+	}
+	// 몸짓: 말하는 사람은 손짓·고개짓, 듣는 사람은 끄덕임. 지정 동작(wave/point/nod/shrug)은 잠깐 덮어쓴다. 무기를 든 팔·부서진 팔은 건드리지 않는다.
+	function gesture(n, c, dt, moving) {
+		const u = c.m.userData, head = u.head, talk = speaker === n, free = a => !a.userData.broken && !u.holding;
+		if (moving || c.k > 1) return;
+		head.rotation.x += talk ? Math.sin(T * 5.3 + n.length) * 0.05 : Math.max(0, Math.sin(T * 1.9 + n.length * 2)) * 0.05; head.rotation.y = talk ? Math.sin(T * 2.1) * 0.12 : 0.06;
+		if (talk && free(u.armR)) { const k = 0.5 + 0.5 * Math.sin(T * 3.1); u.armR.rotation.x = -0.55 - k * 0.45; u.armR.rotation.z = -0.25; if (u.armR.userData.fore) u.armR.userData.fore.rotation.x = -0.9 - k * 0.5; if (u.rig) u.rig.spine.rotation.y += Math.sin(T * 1.6) * 0.06; }
+		if (talk && free(u.armL) && !u.armL.userData.broken) { const k = 0.5 + 0.5 * Math.sin(T * 2.6 + 1.5); u.armL.rotation.x = -0.35 - k * 0.3; u.armL.rotation.z = 0.2; if (u.armL.userData.fore) u.armL.userData.fore.rotation.x = -0.7 - k * 0.4; }
+		const g = c.gest; if (!g) return; g.t += dt; const w = Math.sin(Math.min(1, g.t / g.T) * Math.PI), a = g.arm === 'L' ? u.armL : u.armR, f = a.userData.fore;
+		if (g.t >= g.T) { c.gest = null; return; }
+		if (g.kind === 'wave' && free(a)) { a.rotation.x = -2.5 * w; a.rotation.z = (g.arm === 'L' ? 1 : -1) * 0.3; if (f) f.rotation.x = -0.4 - Math.sin(g.t * 14) * 0.35 * w; }
+		else if (g.kind === 'point' && free(a)) { a.rotation.x = -1.5 * w; a.rotation.z = (g.arm === 'L' ? 1 : -1) * 0.1; if (f) f.rotation.x = -0.1; }
+		else if (g.kind === 'nod') head.rotation.x += Math.sin(g.t * 9) * 0.18 * w;
+		else if (g.kind === 'shrug') { for (const q of [u.armL, u.armR]) if (free(q)) { q.rotation.x = -0.5 * w; q.rotation.z = (q === u.armL ? 1 : -1) * 0.5 * w; if (q.userData.fore) q.userData.fore.rotation.x = -1.2 * w; } head.rotation.z = 0.12 * w; }
+		else if (g.kind === 'turn') { head.rotation.y = 0.5 * w; }
+	}
+	let speaker = null;
 	return {
 		has: n => !!chars[n],
+		say(n) { speaker = chars[n] ? n : null; },
 		shot(id) { shot = typeof id === 'string' ? { id } : id; t = 0; },
 		act(a) {
 			if (!a) return; const [n, what] = a.split(':'), c = chars[n]; if (!c) return;
 			if (what === 'fall') c.dead = true;
+			else if (what === 'come' || what === 'run' || what === 'back') { // 상대(나/마주 선 사람) 쪽으로 다가가거나 물러난다
+				const o = n === '나' ? target : chars['나'].pos, dx = o.x - c.goal.x, dz = o.z - c.goal.z, d = Math.hypot(dx, dz) || 1, s = what === 'back' ? -2.2 : Math.max(0, d - 1.5);
+				c.goal.x += dx / d * s; c.goal.z += dz / d * s; c.walkV = what === 'run' ? 5.2 : 2.4; }
+			else if (['wave', 'point', 'nod', 'shrug', 'turn'].includes(what)) c.gest = { kind: what, t: 0, T: what === 'nod' ? 1.0 : 1.8, arm: 'R' };
 			else if (what === 'bleed') { c.aim = false; bleed(c); }
 			else if (what === 'aim') c.aim = true; // 조종당해 왼손을 들어 나를 겨눈다
 			else if (what === 'robot') { breakArm(c.m.userData.armR); spark = 2.2; sparkAt = c.m.localToWorld(new V3(0.3, 1.0, 0.3)); flash.color.set(0xffb060); flash.position.copy(sparkAt); }
@@ -103,7 +136,7 @@ export function createStoryCine(scene, spec = {}) {
 			t += dt; T += dt;
 			const s = ease(Math.min(1, t / 7));
 			for (const d of drops.slice()) { d.v.y -= 9.8 * dt; d.m.position.addScaledVector(d.v, dt); if (d.m.position.y <= 0.01) { d.m.position.y = 0.006; d.m.scale.set(2.5, 0.15, 2.5); drops.splice(drops.indexOf(d), 1); } } // 핏방울이 떨어져 바닥에 번진다
-			for (const [n, c] of Object.entries(chars)) { animateHumanoid(c.m, dt, 0, c.dead); c.m.userData.head.rotation.x = Math.sin(T * 0.7 + n.length) * 0.02; c.m.userData.torso.scale.y = 1 + Math.sin(T * 1.4) * (c.bleed ? 0.02 : 0.006); if (c.bleed) updateBleed(c, dt); else if (c.aim) { const a = c.m.userData.armL; a.rotation.x = -1.45 + Math.sin(T * 9) * 0.03; a.rotation.z = -0.12; if (a.userData.fore) a.userData.fore.rotation.x = -0.05; c.m.userData.head.rotation.x = -0.05; } } // 숨쉬기
+			for (const [n, c] of Object.entries(chars)) { const moving = stage(n, c, dt); animateHumanoid(c.m, dt, moving ? c.walkV : 0, c.dead); if (!c.dead && !c.bleed && !c.aim) gesture(n, c, dt, moving); c.m.userData.head.rotation.x = Math.sin(T * 0.7 + n.length) * 0.02; c.m.userData.torso.scale.y = 1 + Math.sin(T * 1.4) * (c.bleed ? 0.02 : 0.006); if (c.bleed) updateBleed(c, dt); else if (c.aim) { const a = c.m.userData.armL; a.rotation.x = -1.45 + Math.sin(T * 9) * 0.03; a.rotation.z = -0.12; if (a.userData.fore) a.userData.fore.rotation.x = -0.05; c.m.userData.head.rotation.x = -0.05; } } // 숨쉬기
 			if (flashT > 0) { flashT -= dt; flash.intensity = flashT > 0 ? 120 : 0; } else if (spark > 0) { spark -= dt; flash.intensity = spark > 0 ? (Math.random() < 0.5 ? 40 : 6) : 0; } // 팔 스파크는 깜박인다
 			const [kind, who] = (shot.id ?? 'wide').split(':'), c = camFor(kind, who, s), k = performance.now() / 1000;
 			camera.position.set(c.p[0] + Math.sin(k * 0.9) * 0.01, c.p[1] + Math.cos(k * 1.3) * 0.008, c.p[2]);

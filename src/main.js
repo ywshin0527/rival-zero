@@ -103,6 +103,7 @@ const ui = createUi({
 	cineStart: (mapId, story) => game.cineStart(mapId, story),
 	cineShot: id => game.cineShot(id),
 	cineAct: a => game.cineAct(a),
+	cineSay: who => game.cineSay(who),
 	cineEnd: mapId => game.menuScene(mapId),
 	clearChapter: i => { save = clearChapter(save, i); persist(); },
 	journeyDone: i => { save = advanceJourney(save, i); persist(); ui.saveToast(`💾 저장됨 · ${journeyPercent(journeyStep(save))}% 완료`); },

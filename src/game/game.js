@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { buildMap, buildLobby, caveRoof } from '../core/maps.js';
 import { RULES, damageFor, roundOutcome, matchWinner, matchReward, rankedDelta, rankedBotDelta, isBackstab, clamp, currentSpread, explosionDamage, meleeHit, reflectVelocity, stepProjectile } from '../core/rules.js';
 import { hasLineOfSight, BODY, moveBody } from '../core/collision.js';
-import { trailSpot, bridgeSite, journeySpot, MOUNTAIN } from '../core/mountain.js';
+import { trailSpot, bridgeSite, journeySpot, MOUNTAIN, trailDistance, journeyT, nearestTrail } from '../core/mountain.js';
 const MOUNTAIN_CAVE_T = MOUNTAIN.caveT;
 import { WEAPONS, SKINS, CATEGORIES } from '../core/weapons.js';
 import { buildArena } from '../engine/arena.js';
@@ -68,7 +68,12 @@ export class Game {
 		const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 60, 16, 1, true), beamM); beam.position.y = 30; gm.add(beam);
 		const ring = new THREE.Mesh(new THREE.RingGeometry(2.6, 3, 40), new THREE.MeshBasicMaterial({ color: 0xffd060, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.15; gm.add(ring);
 		gm.position.set(goal.x, goal.y, goal.z); this.rd.scene.add(gm);
-		this.goal = { x: goal.x, z: goal.z, r: cfg.to.cave ? 7 : 5, mesh: gm, beam, ring, label: cfg.goal, t: 0 };
+		// 길 안내: 산길을 따라 10m마다 빛 점(직선으로 가려다 비탈·투명 벽에 막히지 않게)
+		{ const t0 = cfg.from.t ?? MOUNTAIN.caveT, t1 = journeyT(cfg.to), pts = []; let acc = 0, prev = trailSpot(Math.min(t0, t1), 0);
+			for (let t = Math.min(t0, t1); t <= Math.max(t0, t1); t += 0.0015) { const q = trailSpot(t, 0); acc += Math.hypot(q.x - prev.x, q.z - prev.z); prev = q; if (acc >= 10) { acc = 0; pts.push(q); } }
+			const dm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd060 }), Math.max(1, pts.length)); const mat = new THREE.Matrix4();
+			pts.forEach((q, i) => { mat.setPosition(q.x, q.y + 0.35, q.z); dm.setMatrixAt(i, mat); }); dm.count = pts.length; dm.frustumCulled = false; this.rd.scene.add(dm); this.guide = dm; }
+		this.goal = { x: goal.x, z: goal.z, tGoal: journeyT(cfg.to), r: cfg.to.cave ? 7 : 5, mesh: gm, beam, ring, label: cfg.goal, t: 0 };
 		sfx.startAmbient('foundry'); this.hud.showHud(true); this.hud.lobby(true); this.hud.objective(cfg.goal, null);
 		this.hud.banner(cfg.title ?? '', cfg.goal, 2.4); this.state = 'explore';
 	}
@@ -89,7 +94,7 @@ export class Game {
 		}
 		g.t += dt; g.ring.scale.setScalar(1 + Math.sin(g.t * 3) * 0.08); g.beam.material.opacity = 0.25 + Math.sin(g.t * 2) * 0.1;
 		const dist = Math.hypot(player.pos.x - g.x, player.pos.z - g.z);
-		this.hud.objective(g.label, dist);
+		this.hud.objective(g.label, trailDistance(nearestTrail(player.pos.x, player.pos.z).p.t, g.tGoal)); // 산길을 따라 걸어야 하는 거리
 		this.render(dt, true); input.endFrame();
 		if (dist <= g.r) { this.state = 'idle'; this.hud.objective(null); this.input.unlock(); sfx.play('go'); this.onExploreDone?.(); }
 	}
@@ -265,6 +270,7 @@ export class Game {
 	}
 	cineShot(id) { this.cine?.shot(id); }
 	cineAct(a) { this.cine?.act?.(a); }
+	cineSay(who) { this.cine?.say?.(who); }
 
 	stopMatch() {
 		this.player.maxHp = RULES.maxHealth;
@@ -272,7 +278,7 @@ export class Game {
 		if (this.cine) { this.cine.dispose(); this.cine = null; }
 		if (this.arena) { this.arena.dispose(); this.arena = null; }
 		if (this.botMesh) { this.rd.scene.remove(this.botMesh); this.botMesh = null; }
-		for (const q of this.squad) this.rd.scene.remove(q.mesh); this.squad = []; if (this.ally) this.rd.scene.remove(this.ally.mesh); this.ally = null; if (this.goal) { this.rd.scene.remove(this.goal.mesh); this.goal = null; this.hud.objective(null); } this.hideTele(); this.clearHazards(); this.player.dashEnabled = false;
+		for (const q of this.squad) this.rd.scene.remove(q.mesh); this.squad = []; if (this.ally) this.rd.scene.remove(this.ally.mesh); this.ally = null; if (this.guide) { this.rd.scene.remove(this.guide); this.guide = null; } if (this.goal) { this.rd.scene.remove(this.goal.mesh); this.goal = null; this.hud.objective(null); } this.hideTele(); this.clearHazards(); this.player.dashEnabled = false;
 		this.clearLobby(); this.clearThrown(); this.fx.clear(); sfx.stopAmbient(); this.state = 'idle'; this.hud.showHud(false); this.hud.lobby(false); this.bot = null;
 	}
 

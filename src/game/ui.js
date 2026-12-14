@@ -105,7 +105,7 @@ export function createUi(api) {
 		const line = () => {
 			const l = lines[idx], c = CAST[l.who];
 			$('cine-who').textContent = l.who; $('cine-who').dataset.who = l.who; $('cine-tag').textContent = c ? c.tag : ''; full = l.text; ci = 0;
-			clearTimeout(timer); clearTimeout(auto); api.cineShot(shots[idx]); if (l.act) api.cineAct(l.act); type();
+			clearTimeout(timer); clearTimeout(auto); api.cineShot(shots[idx]); api.cineSay(l.who); if (l.act) api.cineAct(l.act); type();
 		};
 		function next() {
 			if (over) return;

@@ -85,6 +85,15 @@ export function inPlayZone(x, z) {
 	return d <= MOUNTAIN.zoneWidth && p.t <= MOUNTAIN.wallT;
 }
 
+// 산길을 따라 t0 → t1 까지의 실제 걷는 거리(m). 직선 거리는 산을 빙 도는 길 때문에 믿을 수 없어서, 탐험 안내는 이 값을 쓴다.
+export function trailDistance(t0, t1) {
+	const a = Math.min(t0, t1), b = Math.max(t0, t1), n = Math.max(1, Math.ceil((b - a) / 0.0025)); let d = 0, p = trailPoint(a);
+	for (let i = 1; i <= n; i++) { const q = trailPoint(a + (b - a) * i / n); d += Math.hypot(q.x - p.x, q.z - p.z, q.y - p.y); p = q; }
+	return d;
+}
+// 목표 지점의 산길 위치 t
+export function journeyT(p) { return p.cave ? MOUNTAIN.caveT : p.t; }
+
 // 산길 위 위치: t(0~1), off(m) = 길 중심에서 산 안쪽(정상 쪽)으로 +, 바깥으로 −. 높이는 지면을 따른다.
 export function trailSpot(t, off = 0) {
 	const p = trailPoint(t), p2 = trailPoint(Math.min(1, t + 0.002)), tx = p2.x - p.x, tz = p2.z - p.z, L = Math.hypot(tx, tz) || 1;
