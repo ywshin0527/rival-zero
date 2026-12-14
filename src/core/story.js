@@ -201,7 +201,7 @@ export const JOURNEY = [
 	{ id: 'news', kind: 'cine', ch: 1, lines: 'intro', title: '신문 기사', w: 2 },
 	{ id: 'climb1', kind: 'explore', mapId: 'mountain', from: { t: 0.004, off: 0 }, to: { t: 0.036, off: 0 }, title: '산 입구로', goal: '산길을 따라 올라가세요', w: 5 },
 	{ id: 'guards', kind: 'fight', ch: 1, pre: ['before'], title: '산 입구의 보안요원', w: 10 },
-	{ id: 'climb2', kind: 'explore', mapId: 'mountain', from: { t: 0.062, off: 0 }, to: { cave: true }, title: '산길을 올라 동굴로', goal: '산길을 올라 동굴을 찾으세요', w: 12 },
+	{ id: 'climb2', kind: 'explore', mapId: 'mountain', from: { t: 0.4, off: 0 }, to: { cave: true }, title: '산길을 올라 동굴로', goal: '산길을 올라 동굴을 찾으세요', w: 12 },
 	{ id: 'cave', kind: 'fight', ch: 2, pre: ['intro'], title: '동굴의 괴물', w: 12 },
 	{ id: 'loss', kind: 'cine', ch: 3, lines: 'intro', title: '다 잃은 나', w: 6 },
 	{ id: 'recall', kind: 'cine', ch: 4, lines: 'intro', title: '과거 회상', w: 5 },
